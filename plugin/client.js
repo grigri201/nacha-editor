@@ -11,12 +11,12 @@ window.__ModuleLoader__.load({
     const EditorPage = React.createContext(null)
     const suggestionsByPage = {home:['module'], storyboard:['character', 'location']}
     const dictionaries = {
-      zh: {title:'Nacha', chat:'DSH 会话', collapse:'收起 DSH 会话', expand:'展开 DSH 会话', retry:'重新连接', select:'选择会话', create:'新建会话', creating:'正在新建…', newSession:'新会话', untitled:'未命名', loading:'正在载入会话…', createFailed:'新建会话失败', openFailed:'打开会话失败', disconnected:'故事板工具连接中断。', occupied:'此会话的故事板已在另一个窗口打开。请选择其他会话，或关闭那里的故事板后重新连接。',
+      zh: {title:'Nacha', sidebarLabel:'模组编辑器', chat:'DSH 会话', collapse:'收起 DSH 会话', expand:'展开 DSH 会话', retry:'重新连接', select:'选择会话', create:'新建会话', creating:'正在新建…', newSession:'新会话', untitled:'未命名', loading:'正在载入会话…', createFailed:'新建会话失败', openFailed:'打开会话失败', disconnected:'故事板工具连接中断。', occupied:'此会话的故事板已在另一个窗口打开。请选择其他会话，或关闭那里的故事板后重新连接。',
         idle:'会话空闲', writing:'正在书写', attention:'需要用户交互',
         suggestions:'建议对话', module:'帮我创建一个模组', modulePrompt:'帮我创建一个模组，模组内容是：',
         character:'创建一个新角色', characterPrompt:'帮我创建一个新角色，角色设定是：',
         location:'创建一个新地点', locationPrompt:'帮我创建一个新地点，地点描述是：'},
-      en: {title:'Nacha', chat:'DSH chat', collapse:'Collapse DSH chat', expand:'Expand DSH chat', retry:'Reconnect', select:'Select a session', create:'New session', creating:'Creating…', newSession:'New Session', untitled:'Untitled', loading:'Loading sessions…', createFailed:'Could not create session', openFailed:'Could not open session', disconnected:'Storyboard tools disconnected.', occupied:'This session’s storyboard is open in another window. Choose another session or close the storyboard there and reconnect.',
+      en: {title:'Nacha', sidebarLabel:'Module Editor', chat:'DSH chat', collapse:'Collapse DSH chat', expand:'Expand DSH chat', retry:'Reconnect', select:'Select a session', create:'New session', creating:'Creating…', newSession:'New Session', untitled:'Untitled', loading:'Loading sessions…', createFailed:'Could not create session', openFailed:'Could not open session', disconnected:'Storyboard tools disconnected.', occupied:'This session’s storyboard is open in another window. Choose another session or close the storyboard there and reconnect.',
         idle:'Session idle', writing:'Writing', attention:'Needs your attention',
         suggestions:'Suggested prompts', module:'Help me create a module', modulePrompt:'Help me create a module about ',
         character:'Create a new character', characterPrompt:'Help me create a new character with the following details: ',
@@ -520,8 +520,11 @@ window.__ModuleLoader__.load({
             {variant:'embedded', phase:'active', hero:false}, {slots:{views:Chat}}))
         })
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-          name:'sidebar.panellist', id:panel, order:1, label:() => t('title'),
-        }, ({size}) => h('img',{width:size,height:size,src:'/plugins/dsh-solo-trpg-editor/assets/nacha-icon.png',alt:''})))
+          name:'sidebar.panellist', id:panel, order:1, label:() => t('sidebarLabel'),
+        }, ({size}) => h('img',{
+          width:size, height:size, alt:'', src:'/plugins/dsh-solo-trpg-editor/assets/nacha-icon.png',
+          style:{filter:'drop-shadow(1px 0 0 white) drop-shadow(-1px 0 0 white) drop-shadow(0 1px 0 white) drop-shadow(0 -1px 0 white)'},
+        })))
       },
     }
   },

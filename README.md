@@ -16,7 +16,7 @@ Nacha 是 DeepSeek Harness Desktop（DSH）的 CoC7 模组故事板插件。可�
    npm run install:dsh
    ```
 
-3. 重新打开 DSH Desktop，点击侧边栏的 **N 图标（Nacha）**。在模组目录创建草稿，或点击已有模组打开故事板。
+3. 重新打开 DSH Desktop，在侧边栏点击 **模组编辑器**（白色描边的 N 图标）。在模组目录创建草稿，或点击已有模组打开故事板。
 
 安装脚本会构建前端和宿主，将插件打包到 `artifacts/`，再调用 DSH CLI 安装。macOS 支持默认应用路径；其他安装位置可通过 `DSH_CLI` 指定 CLI 可执行文件的绝对路径。
 
