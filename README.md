@@ -1,4 +1,4 @@
-![Nacha](docs/brand/nacha.png)
+![Nacha](https://cdn.jsdelivr.net/gh/grigri201/nacha-editor@main/docs/brand/nacha.png)
 
 # Nacha
 
