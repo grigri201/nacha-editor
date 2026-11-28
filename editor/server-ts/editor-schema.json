@@ -1,0 +1,808 @@
+{
+  "format_version": 1,
+  "rule_id": "rule-coc7",
+  "module_fields": [
+    "opening",
+    "rule_config",
+    "start",
+    "summary",
+    "title"
+  ],
+  "templates": {
+    "phases": {
+      "type": "act",
+      "name": "新阶段",
+      "summary": "",
+      "body": "",
+      "note": "",
+      "interlude": null,
+      "exit": null,
+      "outro": ""
+    },
+    "entities": {
+      "kind": "item",
+      "name": "未命名对象",
+      "description": "",
+      "initial": {},
+      "properties": {},
+      "states": [],
+      "mechanisms": []
+    },
+    "actor_schedules": {
+      "name": "新行程",
+      "actor": "",
+      "enabled": true,
+      "trigger": {
+        "kind": "time",
+        "at": {}
+      },
+      "from": "",
+      "to": "",
+      "conditions": {
+        "predicate": "all",
+        "items": [
+          {
+            "predicate": "actor_status",
+            "actor": "",
+            "key": "death_state",
+            "value": "alive"
+          },
+          {
+            "predicate": "actor_status",
+            "actor": "",
+            "key": "consciousness",
+            "value": "conscious"
+          },
+          {
+            "predicate": "actor_status",
+            "actor": "",
+            "key": "dying_state",
+            "value": "none"
+          }
+        ]
+      }
+    },
+    "placements": {
+      "location": "",
+      "entity": ""
+    },
+    "paths": {
+      "name": "",
+      "from": "",
+      "to": "",
+      "direction": "one",
+      "distance_mm": null,
+      "conditions": {
+        "predicate": "always"
+      }
+    },
+    "texts": {
+      "name": "未命名正文",
+      "body": ""
+    },
+    "information": {
+      "name": "未命名信息",
+      "kind": "clue",
+      "truth": "",
+      "text": ""
+    },
+    "routes": {
+      "name": "发现渠道",
+      "information": "",
+      "method": {},
+      "conditions": {
+        "predicate": "always"
+      }
+    },
+    "actions": {
+      "name": "未命名行动",
+      "subject": "",
+      "visibility": {
+        "predicate": "always"
+      },
+      "conditions": {
+        "predicate": "always"
+      },
+      "plan": {
+        "format_version": 1,
+        "steps": [
+          {
+            "key": "step_1",
+            "label": "",
+            "branches": {
+              "automatic": {
+                "text": "",
+                "effects": []
+              }
+            }
+          }
+        ]
+      }
+    },
+    "events": {
+      "name": "未命名事件",
+      "trigger": {
+        "predicate": "always"
+      },
+      "repeat": "once",
+      "plan": {
+        "format_version": 1,
+        "steps": [
+          {
+            "key": "step_1",
+            "label": "",
+            "branches": {
+              "automatic": {
+                "text": "",
+                "effects": []
+              }
+            }
+          }
+        ]
+      }
+    },
+    "endings": {
+      "name": "未命名结局",
+      "conditions": [],
+      "description_ref": "",
+      "epilogue_ref": ""
+    },
+    "keywords": {
+      "name": "新关键字",
+      "aliases": [],
+      "match_note": "",
+      "conditions": {
+        "predicate": "always"
+      }
+    },
+    "answers": {
+      "title": "",
+      "body": "",
+      "conditions": {
+        "predicate": "always"
+      },
+      "effects": []
+    },
+    "dialogue_links": {},
+    "checks": {
+      "name": "新检定",
+      "trigger": "observe",
+      "retry": {
+        "enabled": false,
+        "extra": 0
+      },
+      "node": {
+        "key": "check",
+        "label": "",
+        "check": {
+          "kind": "skill",
+          "target": "self",
+          "bonus": 0,
+          "penalty": 0,
+          "difficulty": "regular"
+        },
+        "branches": {
+          "success": {
+            "text": "",
+            "effects": []
+          },
+          "failure": {
+            "text": "",
+            "effects": []
+          },
+          "fumble": {
+            "text": "",
+            "effects": []
+          }
+        }
+      }
+    },
+    "annotations": {
+      "type": "note",
+      "location": "",
+      "name": "新便签",
+      "body": "",
+      "members": []
+    },
+    "notes": {
+      "name": "新笔记",
+      "body": ""
+    },
+    "sources": {
+      "target": "",
+      "asset": "",
+      "paragraph": ""
+    },
+    "assets": {
+      "file_id": "",
+      "name": "",
+      "note": "",
+      "mime": "",
+      "size": 0,
+      "status": ""
+    },
+    "investigators": {
+      "name": "新调查员",
+      "summary": "",
+      "card": {
+        "age": 25,
+        "attributes": {},
+        "skills": {},
+        "background": ""
+      },
+      "items": [],
+      "states": {},
+      "resources": {}
+    },
+    "storyboards": {
+      "phase": "",
+      "format_version": 1,
+      "origin": null,
+      "end_minute": null
+    },
+    "storyboard_nodes": {
+      "storyboard": "",
+      "entity": "",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "hidden": false
+    },
+    "storyboard_cues": {
+      "node": "",
+      "at_minute": 0,
+      "kind": "action",
+      "text": ""
+    },
+    "encounters": {
+      "name": "",
+      "kind": "combat",
+      "phase": "",
+      "location": "",
+      "trigger": {
+        "kind": "enter"
+      },
+      "participants": [
+        {
+          "actor": "self"
+        }
+      ],
+      "moves": [
+        "melee",
+        "wait"
+      ],
+      "outcomes": [
+        {
+          "label": "撤离",
+          "when": {
+            "kind": "choice"
+          },
+          "next": {
+            "kind": "narrate",
+            "body": ""
+          }
+        },
+        {
+          "label": "战斗结束",
+          "when": {
+            "kind": "ended"
+          },
+          "next": {
+            "kind": "narrate",
+            "body": ""
+          }
+        }
+      ]
+    },
+    "storyboard_markers": {
+      "storyboard": "",
+      "at_minute": 0,
+      "name": ""
+    }
+  },
+  "rule_catalog_binding": {
+    "field": "rule_catalog",
+    "fields": [
+      "revision",
+      "catalog_hash",
+      "catalog"
+    ],
+    "sync_tool": "module_sync_catalog（统一 MCP）",
+    "read_tool": "editor_get_catalog(module_id)"
+  },
+  "entity_kinds": [
+    "location",
+    "actor",
+    "item",
+    "object",
+    "container"
+  ],
+  "initial_placement": {
+    "association": "placements 不推断位置；开局对象明确 location 或 holder",
+    "deferred": "spawn=false；entity.spawn(entity,destination) 每局生成一次",
+    "follow": "spawn=false + spawn_with_holder=true + holder；随持有者原子生成",
+    "exists": "exists 条件支持 value=false；未生成对象普通条件及其否定均不满足",
+    "character_items": "未选中预设装备不生成"
+  },
+  "storyboard": {
+    "collections": [
+      "storyboards",
+      "storyboard_nodes",
+      "storyboard_cues",
+      "storyboard_markers"
+    ],
+    "origin": "null 或完整 {day,minute_of_day}；每天 1440 分钟",
+    "at_minute": "相对本幕起点的非负安全整数分钟",
+    "location": "同角色同线路同一分钟唯一；null 从该刻解除地点",
+    "status": "kind=status 使用角色的 node、at_minute、status，可指定 track。status 为 normal、abnormal 或 dead，自该分钟起生效并沿选定线路延续到后续幕。",
+    "dialogue": "kind=dialogue 使用说话角色的 node、at_minute、text、scene、round、branch、listeners。相同分钟及分支内，同一轮同时显示；交谈名称区分角色组。branch 为空表示共同经过，listeners 为同幕听者实体 ID 数组。",
+    "end_time": "storyboards.end_minute 为可选的幕结束时间，null 或距本幕起点的非负安全整数分钟；仅供故事板编排，不自动结束游戏中的幕",
+    "branches": "打点和时间记录的可选 track 表示所属线路，省略或空串为主线。打点的 branches 为 {target,condition} 数组；condition 支持 {kind:always}、{kind:item,item,held}、{kind:attribute,attribute,op,value}（gte/lte/eq）和 {kind:check,check,passed}。selected_track 指定手动预览的目标，省略时沿原线继续。切换从打点当分钟生效。",
+    "encounters": "encounters 每条归属一幕和一个地点，trigger 可为 enter、offer(label)、action(action)、check(check,branch)。combat 设置 participants(actor) 和 moves(melee/parley/wait)；chase 设置 participants(actor,role,start) 和 route(path,reverse,kind,skill,label)。outcomes 包含 label、when、next，按顺序判定，next 可进入后续场景、叙述正文、引用文本或解锁行动。",
+    "markers": "storyboard_markers 按幕保存独立时间点，无需 node/entity；同幕同线路同一分钟唯一，name 可为空且最多 200 字符",
+    "storage_operation": {
+      "op": "set_storyboard_storage",
+      "node": "本幕节点 UUID",
+      "hidden": "true 收纳并清空本幕相关地点关联；false 放回，不恢复关联；行动和通道保留"
+    },
+    "read_tool": "editor_read_storyboard",
+    "view_tool": "editor_read_storyboard_view 按 module_id 和幕、分钟读取作者画布，或按已分享的 panel_id 跟随 DSH 实时窗口。指定 purpose 可查询配图目标。",
+    "edit_tool": "editor_edit_storyboard 使用原 view 新建幕、命名时间点、记录行动、安排地点、收纳、移动或设置状态。",
+    "image_tool": "editor_apply_storyboard_image 使用原 view 和 target 设置实体图片或正文插图。支持 path 或已有图片 asset_id，以及 after、paragraph、alt。",
+    "scope": "作者记录，不执行行程或修改游戏状态；节点坐标、收纳按幕保存",
+    "identity": "phase、node、storyboard/entity 和 cue kind 不可重挂",
+    "omission": "遗漏新集合保留旧值；显式 [] 清空仍检查引用；portrait_asset=null 清除",
+    "scene": "kind=scene 使用地点节点、at_minute、text，可指定 track。同一地点同线路同分钟唯一。按选定路线取不晚于当前时刻的最近描述，默认使用分幕或地点描述。scene_image_asset 引用同模组图片。",
+    "objects": "每个物品、物件、容器或信息在画布上显示一张六边形卡。对实体的操作以 actions.subject 引用实体 ID，在该卡的 operations 中列出。敲门与开锁共用门，拨打不同联系人共用电话。初始地点、placements 的 entity 或 information 以及信息发现渠道建立地点连线。旧式 placements.action 的地点归入其操作对象。物品、物件和容器使用 item_image_asset，信息使用 image_asset。",
+    "action_timing": "故事板行动 duration_minutes 为至少 10 的整数，默认 10。对白 duration_minutes 为正整数，默认 2。同轮发言同时开始；每轮取最长一句。行动的 push_minutes 仅为孤注一掷追加耗时。模组 actions 的基础及追加耗时仍为非负整数，默认 0。",
+    "scene_query": "editor_read_storyboard 指定 location_id 时返回该地此刻的场景、在场 NPC 和相关交互对象。"
+  },
+  "entity_fields": [
+    "portrait_asset",
+    "scene_image_asset",
+    "item_image_asset",
+    "editor_positions",
+    "name",
+    "nickname",
+    "description",
+    "description_ref",
+    "initial",
+    "properties",
+    "states",
+    "mechanisms",
+    "equipment",
+    "vehicle",
+    "fallback",
+    "tome_spells",
+    "phase_scope",
+    "phase_descriptions"
+  ],
+  "optional_record_fields": {
+    "placements": ["entity", "information", "action"],
+    "information": ["image_asset"],
+    "entities": [
+      "portrait_asset",
+      "scene_image_asset",
+      "item_image_asset",
+      "editor_positions",
+      "nickname",
+      "description_ref",
+      "fallback",
+      "equipment",
+      "vehicle",
+      "tome_spells",
+      "phase_scope",
+      "phase_descriptions"
+    ],
+    "investigators": [
+      "location",
+      "occupation"
+    ],
+    "checks": [
+      "source",
+      "phase_scope"
+    ],
+    "events": [
+      "order",
+      "phase_scope"
+    ],
+    "keywords": [
+      "phase_scope"
+    ],
+    "answers": [
+      "phase_scope"
+    ],
+    "actions": [
+      "image_asset",
+      "phase_scope",
+      "duration_minutes",
+      "push_minutes"
+    ],
+    "phases": [
+      "body_ref",
+      "interlude",
+      "exit"
+    ],
+    "endings": [
+      "priority"
+    ],
+    "annotations": [
+      "from",
+      "to",
+      "editor_positions"
+    ],
+    "sources": [
+      "page"
+    ]
+  },
+  "required_links": {
+    "placements": [
+      "location"
+    ],
+    "paths": [
+      "from",
+      "to"
+    ],
+    "keywords": [
+      "actor"
+    ],
+    "answers": [
+      "actor"
+    ],
+    "dialogue_links": [
+      "keyword",
+      "answer"
+    ],
+    "checks": [
+      "source"
+    ],
+    "annotations": [
+      "location"
+    ],
+    "sources": [
+      "target",
+      "asset"
+    ],
+    "assets": [
+      "file_id"
+    ],
+    "actor_schedules": [
+      "actor",
+      "from",
+      "to",
+      "trigger.event (event_completed)"
+    ]
+  },
+  "initial_fields": [
+    "spawn",
+    "spawn_with_holder",
+    "location",
+    "holder",
+    "owner",
+    "human",
+    "attributes",
+    "skills",
+    "vitals",
+    "background",
+    "quantity",
+    "states",
+    "known_spells",
+    "death_state",
+    "consciousness",
+    "dying_state"
+  ],
+  "health_states": {
+    "normal": {
+      "label": "正常",
+      "initial": {
+        "death_state": "alive",
+        "consciousness": "conscious",
+        "dying_state": "none"
+      }
+    },
+    "unconscious": {
+      "label": "昏迷",
+      "initial": {
+        "death_state": "alive",
+        "consciousness": "unconscious",
+        "dying_state": "none"
+      }
+    },
+    "dying": {
+      "label": "濒死",
+      "initial": {
+        "death_state": "alive",
+        "consciousness": "unconscious",
+        "dying_state": "dying"
+      }
+    },
+    "stable": {
+      "label": "暂时稳定",
+      "initial": {
+        "death_state": "alive",
+        "consciousness": "unconscious",
+        "dying_state": "stable"
+      }
+    },
+    "dead": {
+      "label": "死亡",
+      "initial": {
+        "death_state": "dead",
+        "consciousness": "unconscious",
+        "dying_state": "none"
+      }
+    }
+  },
+  "health_condition": {
+    "predicate": "actor_status",
+    "actor": "明确的角色 UUID",
+    "key": "death_state / consciousness / dying_state",
+    "value": "相应合法状态值；可用 all/any/not 组合"
+  },
+  "health_condition_priority": [
+    "dead",
+    "dying / stable",
+    "unconscious",
+    "normal"
+  ],
+  "module_time_shape": {
+    "day": "正整数，从第 1 天开始",
+    "minute_of_day": "0–1439 整数分钟"
+  },
+  "actor_schedule_fields": [
+    "name",
+    "actor",
+    "enabled",
+    "trigger",
+    "from",
+    "to",
+    "conditions"
+  ],
+  "actor_schedule_trigger_shapes": [
+    {
+      "kind": "time",
+      "at": {
+        "day": 1,
+        "minute_of_day": 540
+      }
+    },
+    {
+      "kind": "event_completed",
+      "event": "事件 UUID，首次完成后触发一次"
+    }
+  ],
+  "check_kinds": [
+    "skill",
+    "attribute",
+    "san",
+    "luck",
+    "combined"
+  ],
+  "check_fields": [
+    "source",
+    "trigger",
+    "retry",
+    "node"
+  ],
+  "check_source_shapes": [
+    {
+      "type": "item",
+      "location": "地点 UUID",
+      "item": "物品 UUID"
+    },
+    {
+      "type": "answer",
+      "answer": "回答 UUID"
+    }
+  ],
+  "check_spec_fields": [
+    "kind",
+    "target",
+    "skill",
+    "attribute",
+    "difficulty",
+    "bonus",
+    "penalty",
+    "values",
+    "requirement",
+    "push",
+    "luck",
+    "success_loss",
+    "failure_loss",
+    "fear_key"
+  ],
+  "node_fields": [
+    "key",
+    "label",
+    "conditions",
+    "check",
+    "decision",
+    "branches",
+    "mechanism",
+    "check_ref"
+  ],
+  "branch_fields": [
+    "text",
+    "text_ref",
+    "effects"
+  ],
+  "effect_fields": [
+    "op",
+    "args",
+    "when"
+  ],
+  "editor_positions_shape": {
+    "overview": {
+      "x": 50,
+      "y": 65
+    },
+    "地点 UUID": {
+      "x": 50,
+      "y": 65
+    }
+  },
+  "annotation_types": [
+    "note",
+    "group",
+    "line"
+  ],
+  "start_fields": [
+    "location",
+    "actor",
+    "characters",
+    "time",
+    "phase"
+  ],
+  "phase_types": [
+    "prologue",
+    "act",
+    "interlude"
+  ],
+  "phase_fields": [
+    "id",
+    "type",
+    "name",
+    "summary",
+    "body",
+    "body_ref",
+    "note",
+    "exit",
+    "interlude",
+    "outro"
+  ],
+  "phase_scope": {
+    "collections": [
+      "entities",
+      "keywords",
+      "answers",
+      "checks",
+      "actions",
+      "events"
+    ],
+    "shapes": [
+      {
+        "mode": "all"
+      },
+      {
+        "mode": "selected",
+        "phase_ids": [
+          "阶段 UUID"
+        ]
+      }
+    ],
+    "meaning": "仅创作关联，不控制游戏可用性，不更改任何初始状态"
+  },
+  "phase_descriptions": {
+    "collection": "entities (kind=location)",
+    "shapes": [
+      {
+        "phase": "阶段 UUID",
+        "mode": "inherit"
+      },
+      {
+        "phase": "阶段 UUID",
+        "mode": "override",
+        "description": "Markdown，可明确为空"
+      },
+      {
+        "phase": "阶段 UUID",
+        "mode": "override",
+        "description_ref": "共享正文 UUID"
+      }
+    ]
+  },
+  "storyboard_truth": {
+    "information.truth_fields": "数组成员可为 text、truth。选中的正文记录实际发生的事，其余正文表示调查员可能获知的事。旧稿默认 [\"truth\"]。text 引用共享正文，truth 保存内联正文。",
+    "entities.description_is_truth": "地点基础描述是否为真相，默认 false。分幕描述 mode=override 也可设置 description_is_truth。",
+    "storyboard_cues.is_truth": "仅适用于 kind=scene 的场景描述，默认 false。用于当前地点、幕、线路和分钟。",
+    "export": "Markdown 将真相集中在文末的守密人章节。content 引用展开调查员可能获知的正文。"
+  },
+  "phase_exit": {
+    "draft": "exit=null 表示未设置，可保存草稿但阻止发布",
+    "condition": "非空 exit 必须包含条件树；明确无条件使用 {predicate:always}",
+    "blocked": "可选玩家提示，只允许 actor_name 变量"
+  },
+  "phase_condition": {
+    "predicate": "phase",
+    "phase": "阶段 UUID",
+    "status": "current 或 completed"
+  },
+  "interlude_shape": {
+    "elapsed": {
+      "minutes": "0–525600 整数，省略不推进时间"
+    },
+    "development": {
+      "code": "character.development",
+      "parameters": {
+        "actor": "self 或角色 UUID"
+      }
+    },
+    "effects": "复用 effects 契约；默认不配置，进入游戏幕间后执行。过场叙述使用阶段 body/body_ref"
+  },
+  "characters_shape": {
+    "presets": [
+      "调查员 UUID"
+    ],
+    "custom": {
+      "items": [
+        "物品 UUID"
+      ],
+      "states": {}
+    }
+  },
+  "ending_condition_shape": {
+    "group": 0,
+    "entity": "证据对象 UUID（可选）",
+    "condition": {
+      "predicate": "always"
+    }
+  },
+  "operations": [
+    "set_module",
+    "put_record",
+    "patch_record",
+    "delete_record",
+    "reorder_records",
+    "copy_dialogue",
+    "split_path",
+    "migrate_opening",
+    "set_storyboard_storage"
+  ],
+  "rules": [
+    "用 editor_record_template 获取新 UUID 与初始字段，再 put_record；可先生成多个模板后在同一批内建立引用。",
+    "phases 顺序即剧本顺序；阶段名称不决定 type。阶段必须明确设置 exit；进入幕间时执行已配置的处理。",
+    "阶段正文 body 与 body_ref 互斥；切换时 unset 另一个字段。分幕描述也遵循内联/引用互斥。",
+    "遗漏 phases、start.phase、phase_scope、phase_descriptions 保留旧值。显式清空分别使用 []、null、{mode:all}、[]；unset 不用于清除这些配置。",
+    "migrate_opening 将开场移入新序幕并置为起始阶段，清空 opening，整批原子且可撤销；不自动迁移。",
+    "角色本名保存在 name，绰号单独保存在 nickname（可空字符串，最多 8000 字符）；nickname 仅适用于 kind=actor，不拼接写回 name。",
+    "行程只保存创作配置，不执行游戏。修改 start.time 不平移行程；按实际位置与健康状态判断，受阻跳过且不补执行。",
+    "新建角色默认正常；行程模板默认要求指定角色正常。健康状态不修改 HP，正常不等于满血。",
+    "身份 id/key 和实体 kind 不可变；引用用当前模组 UUID。规则固定 rule-coc7。",
+    "patch_record 浅合并 fields；嵌套对象/数组完整替换；unset 删除可选字段。",
+    "reorder_records 提供集合全部 ID；对话、行动与检定均按数组顺序保存。",
+    "keywords/answers.actor 表示对话所属对象，可引用 actor/item/object/container；电话使用自己的对话，不配置远端通信系统。",
+    "有检定回答的 effects 必须为空，效果归各检定分支；成功正文引用回答自身，不另存不同正文。",
+    "delete_record 受引用校验，可在同一批先解除引用再删除。",
+    "copy_dialogue 复制全部关键字、回答、关联、检定并覆盖目标兜底；外部引用保留。",
+    "资料用 editor_read_asset 读取原图或指定 PDF 页文本与预览地址；editor_import_asset 上传并关联；assets 修改名称/备注，sources 保存页码/段落。",
+    "未完成草稿返回 issues；损坏引用/非法参数整批拒绝。",
+    "实体与批注的 editor_positions 保存各画布坐标；overview 为地点总览，地点 UUID 为内部画布；patch 时保留其他画布坐标。",
+    "撤销/重做限本 MCP 进程最近 20 次修改；画布缩放、选择和预览为 UI 临时状态。"
+  ],
+  "encounter_shape": {
+    "kind": "combat 或 chase。editor_record_template 支持 fields.kind 选择两种模板。",
+    "phase": "幕 UUID",
+    "location": "触发地点 UUID",
+    "trigger": [
+      "{kind:enter}",
+      "{kind:offer,label}",
+      "{kind:action,action}",
+      "{kind:check,check,branch:success|failure|fumble|push_failure}"
+    ],
+    "participants": "战斗使用 {actor}，追逐使用 {actor,role:pursuer|fugitive,start:地点 UUID}。调查员席位用 self。",
+    "moves": "combat 使用 melee、parley、wait 的子集",
+    "route": "chase 使用 {path:通道 UUID,reverse:boolean,kind:clear|hazard|barrier,skill:技能 code 或空字符串,label}",
+    "outcomes": "每项 {label,when,next}。when 使用 choice、ended、round(+round)、down(+actor)、parley(+actor)、arrive(+actor,location)、catch(+pursuer,fugitive)。next 使用 narrate(+body)、scene(+location)、text(+text)、action(+action)。"
+  }
+}

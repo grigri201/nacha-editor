@@ -1,0 +1,10 @@
+import {createRoot} from 'react-dom/client';
+import '@fontsource-variable/noto-sans-sc';
+import App from './App';
+import './style.css';
+import './storyboard.css';
+import './encounters.css';
+import './editor-shell.css';
+import './editor-theme.css';
+import './module-home.css';
+if (window.parent !== window) createRoot(document.getElementById('root')!).render(<App/>);

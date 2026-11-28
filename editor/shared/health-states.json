@@ -1,0 +1,7 @@
+{
+  "normal": {"label": "正常", "initial": {"death_state": "alive", "consciousness": "conscious", "dying_state": "none"}},
+  "unconscious": {"label": "昏迷", "initial": {"death_state": "alive", "consciousness": "unconscious", "dying_state": "none"}},
+  "dying": {"label": "濒死", "initial": {"death_state": "alive", "consciousness": "unconscious", "dying_state": "dying"}},
+  "stable": {"label": "暂时稳定", "initial": {"death_state": "alive", "consciousness": "unconscious", "dying_state": "stable"}},
+  "dead": {"label": "死亡", "initial": {"death_state": "dead", "consciousness": "unconscious", "dying_state": "none"}}
+}

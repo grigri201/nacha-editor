@@ -1,0 +1,58 @@
+/* The panel reads the DSH client's resolved palette, including installed skins. */
+:root[data-editor-theme="dsh"], :root[data-editor-theme="dsh"] .app--storyboard {
+  --canvas: var(--dsw-alias-bg-base, light-dark(#fff, #151517));
+  --surface: var(--dsw-alias-bg-layer-1, light-dark(#fff, #232324));
+  --raised: var(--dsw-alias-bg-layer-2, light-dark(#fff, #2c2c2e));
+  --text: var(--dsw-alias-label-primary, light-dark(#0f1115, #f9fafb));
+  --muted: var(--dsw-alias-label-secondary, light-dark(#61666b, #cfd3d6));
+  --border: var(--dsw-alias-border-l3, light-dark(#0002, #fff3));
+  --input: var(--dsw-alias-border-l4, light-dark(#0003, #fff4));
+  --accent: var(--dsw-alias-state-business-primary, light-dark(#4176e6, #7aaaff));
+  --primary: var(--dsw-alias-button-primary-fill, var(--text));
+  --on-primary: var(--dsw-alias-label-primary-inverted, var(--canvas));
+  --selection: var(--dsw-alias-interactive-bg-hover, color-mix(in srgb, var(--text) 8%, transparent));
+  --danger: var(--dsw-alias-state-error-primary, light-dark(#b83435, #f08585));
+  --green: var(--dsw-alias-state-success-primary, #39a471);
+  --amber: var(--dsw-alias-state-warn-primary, light-dark(#ab6a10, #efbc65));
+  --sb-brass: var(--border);
+  --sb-ink: var(--text);
+  --sb-serif: var(--dsw-font-family, system-ui, sans-serif);
+}
+
+:root[data-editor-theme="dsh"] {
+  color-scheme: light dark;
+  font-family: var(--sb-serif);
+  * { scrollbar-color: var(--input) transparent; }
+  .sb-root { background: var(--canvas); }
+  :is(.sb-canvas,.sb-no-phases) {
+    background-image: linear-gradient(to right, var(--selection) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--selection) 1px, transparent 1px);
+  }
+  :is(.sb-masthead,.sb-bottom-bar,.modal-head) { background: var(--surface); box-shadow: none; }
+  :is(.sb-storage,.sb-storage-drawer,.sb-location-name,.sb-inspector,dialog,.sb-phase span,.sb-actor-name) { border-color: var(--border); }
+  :is(.sb-actor,.sb-storage,.sb-storage-drawer,.sb-inspector,.sb-location-icon,dialog) { border-radius: 10px; }
+  .sb-phase.active>button { background: var(--selection); border-color: var(--accent); }
+  .sb-phase.active span, .sb-count { background: var(--primary); color: var(--on-primary); }
+  :is(.sb-actor,.sb-speech) { background: var(--surface); border-color: var(--input); color: var(--text); }
+  .sb-portrait { background: var(--raised); border-color: var(--border); color: var(--muted); }
+  .sb-actor.selected .sb-actor-name { color: var(--accent); }
+  .sb-actor[data-status="active"] { outline-color: var(--green); }
+  .sb-actor[data-status="abnormal"] { outline-color: var(--amber); }
+  .sb-actor[data-status="dead"] { outline-color: var(--danger); }
+  .sb-speech::before { border-top-color: var(--input); }
+  .sb-speech::after { border-top-color: var(--surface); }
+  .sb-timeline-grid { background: var(--canvas); border-color: var(--border); }
+  .sb-timeline-grid i, .sb-activity-lane { border-color: var(--border); }
+  .sb-timeline-grid span { border-color: var(--accent); }
+  .sb-time-track { background: var(--input); }
+  .sb-playhead>[role=slider] { background: var(--surface); box-shadow: 0 0 0 3px var(--selection); }
+  .sb-activity-lanes { background: var(--selection); }
+  .sb-activity-lanes.action .sb-activity-bar::before { border-inline-color: var(--canvas); }
+  .sb-activity-bar[data-actor-match="true"]::before { outline-color: var(--text); }
+  .sb-activity-detail h4 { color: var(--accent); }
+  .save-error, .buffer-warning { background: var(--surface); border: 1px solid currentColor; }
+  button:hover:not(:disabled), .app--storyboard .sb-actor button:hover:not(:disabled):not(.sb-port) { background-color: var(--selection); }
+  .sb-actor button:focus-visible { outline-color: var(--accent); }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .btn.primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--primary)); }
+}

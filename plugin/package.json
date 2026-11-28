@@ -1,0 +1,60 @@
+{
+  "name": "dsh-solo-trpg-editor",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Nacha · DSH 跑团模组故事板",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./preset": "./preset.js",
+    "./instructions": "./instructions.js",
+    "./assets/*.webp": "./assets/*.webp",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./assets/nacha-icon.png",
+    "./assets/*.png": "./assets/*.png"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "preset.js",
+    "instructions.js",
+    "preset-guide.md",
+    "tools.js",
+    "channel.js",
+    "panel-host.js",
+    "assets",
+    "dist",
+    "cordis.patch.yml",
+    "locale",
+    "host"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "dependencies": {
+    "@expo-google-fonts/ma-shan-zheng": "^0.4.3",
+    "@expo-google-fonts/noto-sans-sc": "^0.4.4",
+    "@expo-google-fonts/noto-serif-sc": "^0.4.4",
+    "@hono/node-server": "^2.1.7",
+    "@napi-rs/canvas": "^1.1.1",
+    "fflate": "^0.8.3",
+    "hono": "^4.13.18",
+    "mdast-util-from-markdown": "^2.1.0",
+    "pdfjs-dist": "^6.5.438",
+    "pdfmake": "^0.3.15",
+    "zod": "^4.6.7"
+  },
+  "license": "MIT"
+}

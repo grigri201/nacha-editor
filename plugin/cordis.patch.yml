@@ -1,0 +1,9 @@
+- insert:
+    - id: solo-trpg-editor
+      name: dsh-solo-trpg-editor
+    - id: preset-solo-trpg-storyboard
+      name: dsh-solo-trpg-editor/preset
+      config:
+        instructions: |-
+          所有对模组的修改或新增都必须通过模组编辑器完成。
+          创建模组时直接调用 editor_create_module。编辑已打开的故事板前，先用 storyboard_read 确认当前幕和选中对象。

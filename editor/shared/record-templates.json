@@ -1,0 +1,271 @@
+{
+  "phases": {
+    "type": "act",
+    "name": "新阶段",
+    "summary": "",
+    "body": "",
+    "outro": "",
+    "note": "",
+    "interlude": null,
+    "exit": null
+  },
+  "entities": {
+    "kind": "item",
+    "name": "未命名对象",
+    "description": "",
+    "initial": {},
+    "properties": {},
+    "states": [],
+    "mechanisms": []
+  },
+  "actor_schedules": {
+    "name": "新行程",
+    "actor": "",
+    "enabled": true,
+    "trigger": {"kind": "time", "at": {}},
+    "from": "",
+    "to": "",
+    "conditions": {"predicate": "all", "items": [
+      {"predicate": "actor_status", "actor": "", "key": "death_state", "value": "alive"},
+      {"predicate": "actor_status", "actor": "", "key": "consciousness", "value": "conscious"},
+      {"predicate": "actor_status", "actor": "", "key": "dying_state", "value": "none"}
+    ]}
+  },
+  "placements": {
+    "location": "",
+    "entity": ""
+  },
+  "paths": {
+    "name": "",
+    "from": "",
+    "to": "",
+    "direction": "one",
+    "distance_mm": null,
+    "conditions": {
+      "predicate": "always"
+    }
+  },
+  "texts": {
+    "name": "未命名正文",
+    "body": ""
+  },
+  "information": {
+    "name": "未命名信息",
+    "kind": "clue",
+    "truth": "",
+    "text": ""
+  },
+  "routes": {
+    "name": "发现渠道",
+    "information": "",
+    "method": {},
+    "conditions": {
+      "predicate": "always"
+    }
+  },
+  "actions": {
+    "name": "未命名行动",
+    "subject": "",
+    "visibility": {
+      "predicate": "always"
+    },
+    "conditions": {
+      "predicate": "always"
+    },
+    "plan": {
+      "format_version": 1,
+      "steps": [
+        {
+          "key": "step_1",
+          "label": "",
+          "branches": {
+            "automatic": {
+              "text": "",
+              "effects": []
+            }
+          }
+        }
+      ]
+    }
+  },
+  "events": {
+    "name": "未命名事件",
+    "trigger": {
+      "predicate": "always"
+    },
+    "repeat": "once",
+    "plan": {
+      "format_version": 1,
+      "steps": [
+        {
+          "key": "step_1",
+          "label": "",
+          "branches": {
+            "automatic": {
+              "text": "",
+              "effects": []
+            }
+          }
+        }
+      ]
+    }
+  },
+  "endings": {
+    "name": "未命名结局",
+    "conditions": [],
+    "description_ref": "",
+    "epilogue_ref": ""
+  },
+  "keywords": {
+    "name": "新关键字",
+    "aliases": [],
+    "match_note": "",
+    "conditions": {
+      "predicate": "always"
+    }
+  },
+  "answers": {
+    "title": "",
+    "body": "",
+    "conditions": {
+      "predicate": "always"
+    },
+    "effects": []
+  },
+  "dialogue_links": {},
+  "checks": {
+    "name": "新检定",
+    "trigger": "observe",
+    "retry": {
+      "enabled": false,
+      "extra": 0
+    },
+    "node": {
+      "key": "check",
+      "label": "",
+      "check": {
+        "kind": "skill",
+        "target": "self",
+        "bonus": 0,
+        "penalty": 0,
+        "difficulty": "regular"
+      },
+      "branches": {
+        "success": {
+          "text": "",
+          "effects": []
+        },
+        "failure": {
+          "text": "",
+          "effects": []
+        },
+        "fumble": {
+          "text": "",
+          "effects": []
+        }
+      }
+    }
+  },
+  "annotations": {
+    "type": "note",
+    "location": "",
+    "name": "新便签",
+    "body": "",
+    "members": []
+  },
+  "notes": {
+    "name": "新笔记",
+    "body": ""
+  },
+  "sources": {
+    "target": "",
+    "asset": "",
+    "paragraph": ""
+  },
+  "assets": {
+    "file_id": "",
+    "name": "",
+    "note": "",
+    "mime": "",
+    "size": 0,
+    "status": ""
+  },
+  "investigators": {
+    "name": "新调查员",
+    "summary": "",
+    "card": {
+      "age": 25,
+      "attributes": {},
+      "skills": {},
+      "background": ""
+    },
+    "items": [],
+    "states": {},
+    "resources": {}
+  },
+  "storyboards": {
+    "phase": "",
+    "format_version": 1,
+    "origin": null
+  },
+  "storyboard_nodes": {
+    "storyboard": "",
+    "entity": "",
+    "position": {
+      "x": 0,
+      "y": 0
+    },
+    "hidden": false
+  },
+  "storyboard_cues": {
+    "node": "",
+    "at_minute": 0,
+    "kind": "action",
+    "text": ""
+  },
+  "encounters": {
+    "name": "",
+    "kind": "combat",
+    "phase": "",
+    "location": "",
+    "trigger": {
+      "kind": "enter"
+    },
+    "participants": [
+      {
+        "actor": "self"
+      }
+    ],
+    "moves": [
+      "melee",
+      "wait"
+    ],
+    "outcomes": [
+      {
+        "label": "撤离",
+        "when": {
+          "kind": "choice"
+        },
+        "next": {
+          "kind": "narrate",
+          "body": ""
+        }
+      },
+      {
+        "label": "战斗结束",
+        "when": {
+          "kind": "ended"
+        },
+        "next": {
+          "kind": "narrate",
+          "body": ""
+        }
+      }
+    ]
+  },
+  "storyboard_markers": {
+    "storyboard": "",
+    "at_minute": 0,
+    "name": ""
+  }
+}

@@ -1,0 +1,421 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtemp,writeFile,readFile,stat,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {JSDOM} from 'jsdom'
+import React, {act} from 'react'
+import {BoardChannel} from '../../plugin/channel.js'
+import {apply as registerPreset} from '../../plugin/preset.js'
+import {apply as installInstructions} from '../../plugin/instructions.js'
+import {dshWorkspace} from './fixtures/dsh-workspace.mjs'
+import App from '../src/App.tsx'
+
+test('the storyboard preset keeps the standard composition and appends instructions in its own scope', async () => {
+  const plugins = [
+    {name:'@deepseek-ai/dsh-persona', config:{prefix:'Original {{model}}', suffix:'Existing instructions'}},
+    {name:'fixture-tool', disabled:{__jsExpr:'condition'}},
+  ]
+  const options = {name:'@deepseek-ai/dsh-agent-preset', config:{id:'standard', plugins}}
+  const instructions = '附加规则一\n附加规则二'
+  let preset, section
+  const dispose = () => {}
+  assert.equal(await registerPreset({
+    loader:{entries:() => [{options}]},
+    agentPresets:{register:async value => {preset = value; return dispose}},
+  }, {instructions}), dispose)
+  assert.equal(preset.id, 'solo-trpg-storyboard')
+  assert.ok(preset.description.trim())
+  assert.equal(plugins.length, 2)
+  assert.deepEqual(preset.plugins.slice(0,-1), plugins)
+  assert.notEqual(preset.plugins[0].config, plugins[0].config)
+  const added = preset.plugins.at(-1)
+  assert.equal(added.name, 'dsh-solo-trpg-editor/instructions')
+  installInstructions({systemPrompt:{
+    getSectionOrder:key => {assert.equal(key,'DEPLOYMENT_PERSONA_SUFFIX'); return 10200},
+    section:value => {section = value},
+  }}, added.config)
+  const guide = await readFile(new URL('../../plugin/preset-guide.md', import.meta.url), 'utf8')
+  assert.equal(section.text, instructions + '\n\n' + guide.trimEnd())
+  assert.ok(section.order > 10200)
+  assert.ok(!section.complete)
+})
+
+test('chat pets follow the DSH session and keep a completed run unread until inspected', async testContext => {
+  const {window,get,mount,publish,select,toggle} = await dshWorkspace(testContext)
+  function check(state, pet='quill') {
+    assert.equal(get('.trpg-chat').dataset.state, state)
+    assert.equal(get('.trpg-chat').dataset.pet, pet)
+    assert.equal(Boolean(get('.trpg-quill')), pet === 'quill')
+    assert.equal(Boolean(get('.trpg-quill-ink')), pet === 'quill' && state === 'writing')
+    assert.equal(Boolean(get('.trpg-quill-alert')), pet === 'quill' && state === 'attention')
+    if (pet === 'blue-whale' && state === 'writing') {
+      assert.ok(get('.trpg-whale img').getAttribute('src').endsWith('/'+state+'.webp'))
+      assert.ok(get('.trpg-whale source').srcset.endsWith(state+'-still.webp'))
+    } else if (pet === 'blue-whale') {
+      const sprite = get('.trpg-whale-cels')
+      assert.equal(sprite.dataset.clip, state)
+      const pause = parseFloat(sprite.style.getPropertyValue('--trpg-pause'))
+      assert.ok(pause >= 20000 && pause <= 30000)
+    }
+    assert.equal(get('.trpg-chat-toggle').textContent, '')
+    assert.equal(get('.trpg-chat-toggle').hasAttribute('title'), false)
+  }
+  await mount()
+  assert.ok(get('.trpg-chat-body').hidden)
+  check('idle','blue-whale')
+  async function finishCycle(nextRandom, expectedDelay) {
+    const sprite = get('.trpg-whale-cels')
+    const random = testContext.mock.method(Math,'random',() => nextRandom)
+    try {
+      await act(async () => sprite.dispatchEvent(new window.Event('animationend',{bubbles:true})))
+    } finally { random.mock.restore() }
+    const next = get('.trpg-whale-cels')
+    assert.notEqual(next,sprite)
+    assert.equal(next.style.getPropertyValue('--trpg-pause'),expectedDelay+'ms')
+  }
+  await finishCycle(0,20000)
+  await finishCycle(0.99999,30000)
+  await publish('alpha', {running:true})
+  check('writing','blue-whale')
+  assert.equal(get('.trpg-whale-cels'),null)
+  await publish('alpha', {running:true, pendingInteraction:{key:'confirm'}})
+  check('attention','blue-whale')
+  await finishCycle(0.5,25000)
+  window.localStorage.setItem('solo-trpg-storyboard.pet','quill')
+  await act(async () => window.dispatchEvent(new window.MessageEvent('message', {
+    origin:window.location.origin, source:get('iframe').contentWindow,
+    data:{channel:'solo-trpg-storyboard', type:'page', page:'storyboard', pet:'quill'},
+  })))
+  check('attention')
+  await publish('alpha', {running:false})
+  await toggle()
+  await toggle()
+  check('idle')
+  await publish('beta', {running:true})
+  check('idle')
+  await publish('alpha', {running:true})
+  check('writing')
+  await publish('alpha', {running:true, pendingInteraction:{key:'confirm'}})
+  check('attention')
+  await toggle()
+  assert.equal(get('.trpg-chat-body').hidden, false)
+  check('attention')
+  get('textarea').value = '草稿'
+  await toggle()
+  await publish('alpha', {running:true})
+  check('writing')
+  await publish('alpha', {running:false, completionUnread:false})
+  check('attention')
+  // The workspace has a sidebar offset. Dragging a reminder must not mark it read.
+  const chat = get('.trpg-chat'), handle = get('.trpg-chat-toggle')
+  get('.trpg-workspace').getBoundingClientRect = () => ({left:150, top:40, width:852, height:652})
+  chat.getBoundingClientRect = () => ({left:930, top:610, width:52, height:52})
+  handle.setPointerCapture = () => {}
+  const point = (type, x, y) => act(async () => handle.dispatchEvent(new window.PointerEvent(type, {
+    bubbles:true, pointerId:1, isPrimary:true, button:0, clientX:x, clientY:y,
+  })))
+  const pointerClick = () => act(async () => handle.dispatchEvent(new window.MouseEvent('click', {bubbles:true, detail:1})))
+  await point('pointerdown',940,620)
+  await point('pointermove',360,350)
+  assert.equal(chat.style.left,'25%')
+  assert.equal(chat.style.top,'50%')
+  await point('pointerup',360,350)
+  await pointerClick()
+  assert.ok(get('.trpg-chat-body').hidden)
+  check('attention')
+  await point('pointerdown',940,620)
+  await point('pointermove',-20,900)
+  assert.equal(chat.style.left,'0%')
+  assert.equal(chat.style.top,'100%')
+  await point('pointercancel',-20,900)
+  assert.equal(chat.style.left,'25%')
+  await point('pointerdown',940,620)
+  await point('pointerup',942,621)
+  await pointerClick()
+  assert.equal(get('.trpg-chat-body').hidden,false)
+  check('idle')
+  assert.equal(get('textarea').value, '草稿')
+  await publish('alpha', {running:true})
+  await select('beta')
+  check('writing')
+  assert.equal(get('.trpg-chat').style.left,'25%')
+  assert.equal(get('.trpg-chat').style.top,'50%')
+  await publish('alpha', {running:false})
+  await select('alpha')
+  check('attention')
+  await act(async () => get('.trpg-chat-body').dispatchEvent(new window.WheelEvent('wheel', {deltaY:60, bubbles:true})))
+  check('idle')
+  await publish('alpha', {running:true})
+  await publish('alpha', {running:false, completionUnread:true})
+  check('attention')
+  await act(async () => get('.trpg-chat-body').dispatchEvent(new window.WheelEvent('wheel', {deltaY:60, bubbles:true})))
+  check('idle')
+  await select('beta')
+  await select('alpha')
+  check('idle')
+  let seatAvailable = false
+  Object.defineProperty(window.navigator,'locks',{value:{
+    request:async (name, options, use) => {
+      assert.equal(name,'solo-trpg-storyboard?session=shared')
+      assert.equal(options.ifAvailable,true)
+      return use(seatAvailable ? {name} : null)
+    },
+  }})
+  const frame = get('iframe')
+  await select('shared')
+  assert.equal(frame.hidden,true)
+  assert.equal(get('textarea'),null)
+  assert.match(get('[role="alert"]').textContent,/另一个窗口/)
+  seatAvailable = true
+  await act(async () => get('[role="alert"] button').click())
+  assert.equal(get('iframe'),frame)
+  assert.equal(frame.hidden,false)
+  assert.equal(get('textarea').dataset.session,'shared')
+  assert.equal(get('[role="alert"]'),null)
+})
+
+test('the chat pet keeps writing while the selected session has running subagents', async t => {
+  const {get,host,mount,publish,select,toggle,change} = await dshWorkspace(t)
+  const {byId} = host.catalog
+  byId.alpha.running = false
+  byId.beta.running = false
+  byId.shared.origin = 'subagent'
+  byId.shared.running = true
+  const children = {values:{subagentCatalog:[{id:'shared'}, {id:'second-child'}]}}
+  const state = () => get('.trpg-chat').dataset.state
+  await mount()
+  assert.equal(state(),'idle')
+  // A child can already be running when its parent's catalog projection arrives.
+  await change(() => {host.catalog = {...host.catalog, projectionsBySession:{alpha:children}}})
+  assert.equal(state(),'writing')
+  assert.ok(get('.trpg-whale img').src.endsWith('/writing.webp'))
+  await toggle()
+  await select('beta')
+  assert.equal(state(),'idle')
+  await select('alpha')
+  assert.equal(state(),'writing')
+  await toggle()
+  await publish('alpha',{running:true})
+  await publish('alpha',{running:false, completionUnread:true})
+  assert.equal(state(),'writing')
+  await publish('alpha',{running:false, pendingInteraction:{kind:'question'}})
+  assert.equal(state(),'attention')
+  await publish('alpha',{running:false})
+  await publish('second-child',{running:true})
+  // A live stop overrides the older running catalog row.
+  await publish('shared',{running:false})
+  assert.equal(state(),'writing')
+  await publish('second-child',{running:false})
+  assert.equal(state(),'attention')
+  await toggle()
+  assert.equal(state(),'idle')
+})
+
+test('the picker puts only its selected blank first and shows it in history after the first prompt', async t => {
+  const {window,get,host,mount,toggle,change} = await dshWorkspace(t,['main','history','saved'])
+  host.catalog.byId.main.blank = true
+  host.catalog.byId.history.title = '   '
+  host.catalog.byId.saved.blank = true
+  window.localStorage.setItem('solo-trpg-storyboard.session','saved')
+  await mount()
+  await toggle()
+  const options = () => Array.from(get('select').options, option => [option.value,option.textContent])
+  assert.equal(get('select').value,'saved')
+  assert.deepEqual(options(),[['saved','新会话'],['history','未命名']])
+  await change(() => {
+    const saved = {...host.catalog.byId.saved, blank:false, title:'  第一条消息  '}
+    host.catalog = {...host.catalog, byId:{...host.catalog.byId, saved}}
+  })
+  assert.equal(get('select').value,'saved')
+  assert.deepEqual(options(),[['history','未命名'],['saved','第一条消息']])
+})
+
+test('storyboard creates a distinct scoped chat, restores the selection and keeps the same live board', async t => {
+  const {window,get,host,held,streams,mount,leave,select,toggle,frameMessage,change} = await dshWorkspace(t)
+  Object.assign(host.catalog.byId.alpha,{blank:true, displayTitle:'useless news'})
+  host.catalog.byId.beta.title = '先前的对话'
+  host.catalog.byId.shared.origin = 'subagent'
+  const replies = []
+  t.mock.method(globalThis,'fetch',async (path,init) => {
+    replies.push([path,JSON.parse(init.body).id])
+    return new Response(null,{status:200})
+  })
+  await mount()
+  await toggle()
+  const picker = () => get('select[aria-label="选择会话"]')
+  const newChat = () => get('.trpg-chat-sessions button')
+  assert.equal(picker().value,'alpha')
+  assert.deepEqual(Array.from(picker().options,o => o.value),['alpha','beta'])
+  assert.equal(picker().selectedOptions[0].textContent,'新会话')
+  assert.equal(newChat().disabled,true)
+  await change(() => {
+    const alpha = {...host.catalog.byId.alpha, projectionValues:{agentPreset:'standard'}}
+    host.catalog = {...host.catalog, byId:{...host.catalog.byId, alpha}}
+  })
+  assert.equal(newChat().disabled,false)
+  assert.equal(picker().options[1].textContent,'先前的对话')
+  await select('beta')
+  assert.deepEqual(Array.from(picker().options,o => o.value),['beta'])
+  assert.equal(newChat().disabled,false)
+  const oldInput = get('textarea')
+  oldInput.value = '留在旧会话的草稿'
+  await act(async () => oldInput.dispatchEvent(new window.Event('input',{bubbles:true})))
+  const frame = get('iframe'), oldStream = streams.at(-1), calls = []
+  frame.contentWindow.postMessage = message => calls.push(message.call.id)
+  await frameMessage({type:'page',page:'storyboard'})
+  await frameMessage({type:'ready'})
+  function call(stream,id) {stream.onmessage({data:JSON.stringify({id,method:'read',args:{}})})}
+  call(oldStream,'from-beta')
+
+  let complete
+  const requests = []
+  host.create = options => {requests.push(options); return new Promise(resolve => {complete = resolve})}
+  await act(async () => {newChat().click(); newChat().click()})
+  assert.equal(newChat().disabled,true)
+  assert.deepEqual(requests,[{workspaceId:'project',agentPreset:'solo-trpg-storyboard'}])
+  assert.equal(get('textarea'),oldInput)
+  await act(async () => complete(host.add('fresh')))
+  assert.equal(picker().value,'fresh')
+  assert.equal(picker().selectedOptions[0].textContent,'新会话')
+  assert.equal(newChat().disabled,true)
+  await change(() => {
+    host.catalog = {...host.catalog, projectionsBySession:{fresh:{values:{agentPreset:'solo-trpg-storyboard'}}}}
+  })
+  assert.equal(newChat().disabled,true)
+  await act(async () => newChat().click())
+  assert.equal(requests.length,1)
+  assert.equal(get('textarea').dataset.session,'fresh')
+  assert.equal(get('textarea').value,'')
+  assert.equal(get('.trpg-chat-body').hidden,false)
+  assert.equal(get('iframe'),frame)
+  assert.equal(get('.trpg-workspace').dataset.page,'storyboard')
+  assert.equal(oldStream.closed,true)
+  assert.deepEqual([...held],['fresh'])
+  assert.equal(streams.at(-1).id,'fresh')
+  call(oldStream,'after-close')
+  call(streams.at(-1),'from-fresh')
+  await frameMessage({type:'reply',result:{id:'from-beta',value:'old'}})
+  await frameMessage({type:'reply',result:{id:'from-fresh',value:'new'}})
+  assert.deepEqual(calls,['from-beta','from-fresh'])
+  assert.deepEqual(replies,[['/solo-trpg-storyboard/reply?session=fresh','from-fresh']])
+
+  await select('beta')
+  assert.equal(get('textarea').value,'留在旧会话的草稿')
+  await change(() => host.add('more-recent'))
+  await toggle()
+  await toggle()
+  assert.equal(picker().value,'beta')
+  await leave()
+  assert.equal(held.size,0)
+  window.sessionStorage.clear()
+  await mount()
+  await toggle()
+  assert.equal(picker().value,'beta')
+  assert.equal(get('textarea').dataset.session,'beta')
+})
+
+test('empty and stale selections can create a chat, and a failed or superseded create preserves the chosen one', async t => {
+  const {window,get,host,held,streams,mount,toggle,select,change} = await dshWorkspace(t,[])
+  window.localStorage.setItem('solo-trpg-storyboard.session','missing')
+  host.add('unselected-blank')
+  host.catalog.phase = 'pending'
+  await mount()
+  await toggle()
+  const create = () => act(async () => get('.trpg-chat-sessions button').click())
+  assert.equal(get('.trpg-chat-sessions button').disabled,true)
+  await change(() => {host.catalog = {...host.catalog,phase:'ready'}})
+  assert.equal(get('select').value,'')
+  assert.equal(get('select').disabled,true)
+  assert.equal(streams.length,0)
+  assert.ok(get('iframe'))
+  host.create = async options => {assert.deepEqual(options,{agentPreset:'solo-trpg-storyboard'}); return host.add('first')}
+  await create()
+  assert.equal(get('textarea').dataset.session,'first')
+  const composer = get('textarea')
+  assert.equal(get('.trpg-chat-sessions button').disabled,true)
+  await change(() => {
+    const first = {...host.catalog.byId.first, blank:false, title:'已发送第一条消息'}
+    host.catalog = {...host.catalog, byId:{...host.catalog.byId, first}}
+  })
+  assert.equal(get('select').selectedOptions[0].textContent,'已发送第一条消息')
+  assert.equal(get('.trpg-chat-sessions button').disabled,false)
+  host.create = async options => {assert.deepEqual(options,{cwd:'/synthetic',agentPreset:'solo-trpg-storyboard'}); throw Error('offline')}
+  await create()
+  assert.match(get('[role="alert"]').textContent,/新建会话失败.*offline/)
+  assert.equal(get('textarea'),composer)
+  assert.equal(get('.trpg-chat-sessions button').disabled,false)
+
+  await change(() => {host.add('older',{blank:false}); host.add('archived',{blank:false}); host.workspaces = {...host.workspaces,archivedSessionIds:['archived']}})
+  assert.equal(get('select option[value="archived"]'),null)
+  let complete
+  host.create = () => new Promise(resolve => {complete = resolve})
+  await create()
+  await select('older')
+  await act(async () => complete(host.add('late')))
+  assert.equal(get('select').value,'older')
+  assert.equal(get('select option[value="late"]'),null)
+  assert.deepEqual([...held],['older'])
+  assert.equal(get('[role="alert"]'),null)
+  await change(() => {host.workspaces = {...host.workspaces,archivedSessionIds:['archived','older']}})
+  assert.equal(held.size,0)
+  assert.equal(get('textarea'),null)
+  assert.equal(get('select').value,'')
+  await select('first')
+  assert.equal(get('textarea').dataset.session,'first')
+})
+
+test('session disconnect rejects outstanding calls and late replies cannot reach the next panel', async () => {
+  const channel = new BoardChannel()
+  let call
+  const detach = channel.attach('a', 'first', value => {call = value})
+  assert.throws(() => channel.attach('a', 'other', () => {}))
+  const signal = new AbortController().signal
+  const result = channel.call('a', 'read', {}, signal)
+  await assert.rejects(channel.call('b', 'read', {}, signal), /打开/)
+  assert.equal(channel.reply('b', 'first', call.id, {}), false)
+  assert.equal(channel.reply('a', 'other', call.id, {}), false)
+  detach()
+  await assert.rejects(result, /关闭/)
+  channel.attach('a', 'second', value => {call = value})
+  assert.equal(channel.reply('a', 'second', call.id, {}), false)
+  const next = channel.call('a', 'read', {}, signal)
+  assert.equal(channel.reply('a', 'first', call.id, {}), false)
+  assert.equal(channel.reply('a', 'second', call.id, {value:'ok'}), true)
+  assert.equal(await next,'ok')
+})
+
+test('the session routes a newly saved draft to its home frame before storyboard tools are ready', async t => {
+  const {get,streams,mount,frameMessage} = await dshWorkspace(t)
+  const replies = []
+  t.mock.method(globalThis,'fetch',async (path,init) => {
+    replies.push([path,JSON.parse(init.body)])
+    return new Response(null,{status:200})
+  })
+  await mount()
+  const forwarded = []
+  get('iframe').contentWindow.postMessage = msg => forwarded.push(msg)
+  const call = {id:'open',method:'open_created_module',args:{module_id:'saved'}}
+  const dispatch = () => streams.at(-1).onmessage({data:JSON.stringify(call)})
+  await frameMessage({type:'page',page:'home'})
+  dispatch()
+  assert.deepEqual(forwarded,[{channel:'solo-trpg-storyboard',type:'open_created_module',call}])
+  await frameMessage({type:'reply',result:{id:'open',value:{opened:true}}})
+  await frameMessage({type:'page',page:'storyboard'})
+  dispatch()
+  assert.equal(forwarded.length,1)
+  assert.deepEqual(replies.map(([path,r]) => [path,r.value.opened]),[
+    ['/solo-trpg-storyboard/reply?session=alpha',true],['/solo-trpg-storyboard/reply?session=alpha',false],
+  ])
+})
+
+test('DSH panel only serves packaged resources and refuses a standalone document', async () => {
+  const {servePanel} = await import('../../plugin/panel-host.js')
+  const req = {method:'GET', headers:{'sec-fetch-dest':'document'}}
+  const res = {writeHead(status) {this.status=status; return this}, end() {}}
+  for (const path of ['index.html','modules/example/storyboard','assets/../index.js','index.js']) {
+    assert.equal(await servePanel(path,req,res),false)
+  }
+  assert.equal(await servePanel('panel.html',req,res),true)
+  assert.equal(res.status,403)
+})

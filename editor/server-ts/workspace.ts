@@ -1,0 +1,33 @@
+import {existsSync,readFileSync} from 'node:fs';
+import {homedir} from 'node:os';
+import {isAbsolute,join} from 'node:path';
+import {openEditorStore} from './local.js';
+import {createApp} from './app.js';
+import {EditorBridge} from './bridge.js';
+import {editingTools} from './editing-tools.js';
+import {toolContext} from './tool-scope.js';
+
+interface Paths {database:string;modules:string}
+function paths():Paths {
+  const home=join(homedir(),'.dsh','nacha');
+  const file=join(home,'config.json');
+  if (!existsSync(file)) return {database:join(home,'editor.sqlite3'),modules:join(home,'modules')};
+  const saved:Partial<Paths>=JSON.parse(readFileSync(file,'utf8'));
+  if (typeof saved.database!=='string' || !isAbsolute(saved.database) ||
+      typeof saved.modules!=='string' || !isAbsolute(saved.modules)) throw Error('Nacha 配置需要 database 和 modules 的绝对路径');
+  if (!existsSync(saved.database) || !existsSync(saved.modules)) throw Error('Nacha 配置指向的现有数据库或资料目录不存在');
+  return {database:saved.database,modules:saved.modules};
+}
+export function openWorkspace() { return createWorkspace(paths()); }
+export function createWorkspace(config:Paths) {
+  const store=openEditorStore(config.database);
+  const stop=new AbortController();
+  try {
+    const app=createApp(store,config.modules,{shutdown:stop.signal});
+    const dispatch:typeof fetch=async (input,init)=>app.fetch(new Request(input,init));
+    const bridge=new EditorBridge('http://nacha.internal',dispatch);
+    const tools=editingTools(bridge);
+    return {fetch:dispatch,tools:tools.entries,context:toolContext,maxUpload:bridge.maxUpload,
+      close(){if(!stop.signal.aborted){stop.abort();store.close();}}};
+  } catch(error) {stop.abort();store.close();throw error;}
+}

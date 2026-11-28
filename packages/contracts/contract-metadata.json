@@ -1,0 +1,2779 @@
+{
+  "operations": {
+    "move": {
+      "parameters": [
+        {
+          "name": "destination",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "forced",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false
+    },
+    "state": {
+      "parameters": [
+        {
+          "name": "entity",
+          "required": true
+        },
+        {
+          "name": "key",
+          "required": true
+        },
+        {
+          "name": "value",
+          "required": true
+        }
+      ],
+      "extra": false
+    },
+    "resource": {
+      "parameters": [
+        {
+          "name": "resource",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false
+    },
+    "time": {
+      "parameters": [
+        {
+          "name": "minutes",
+          "required": true
+        }
+      ],
+      "extra": false
+    },
+    "transfer": {
+      "parameters": [
+        {
+          "name": "item",
+          "required": true
+        },
+        {
+          "name": "source",
+          "required": true
+        },
+        {
+          "name": "destination",
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "extra": false
+    },
+    "consume": {
+      "parameters": [
+        {
+          "name": "item",
+          "required": true
+        },
+        {
+          "name": "quantity",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "holder",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false
+    },
+    "reveal": {
+      "parameters": [
+        {
+          "name": "route",
+          "required": true
+        }
+      ],
+      "extra": false
+    },
+    "damage": {
+      "parameters": [
+        {
+          "name": "amount",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "expression",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "kind",
+          "required": false,
+          "default": "physical"
+        },
+        {
+          "name": "armor",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "ignore_armor",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "attack_id",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "minimum_amount",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false
+    },
+    "sanity": {
+      "parameters": [
+        {
+          "name": "success_loss",
+          "required": true
+        },
+        {
+          "name": "failure_loss",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "fear_key",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "cap",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "mythos",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "direct_loss",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false
+    },
+    "reward": {
+      "parameters": [
+        {
+          "name": "key",
+          "required": true
+        },
+        {
+          "name": "resource",
+          "required": true
+        },
+        {
+          "name": "expression",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false
+    },
+    "ending": {
+      "parameters": [],
+      "extra": false
+    },
+    "mechanism": {
+      "parameters": [
+        {
+          "name": "code",
+          "required": true
+        },
+        {
+          "name": "parameters",
+          "required": true
+        }
+      ],
+      "extra": false
+    },
+    "combat_start": {
+      "parameters": [
+        {
+          "name": "actors",
+          "required": true
+        },
+        {
+          "name": "declarations",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false
+    },
+    "combat_attack": {
+      "parameters": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "weapon",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "kind",
+          "required": false,
+          "default": "melee"
+        },
+        {
+          "name": "reaction",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "defense_weapon",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "distance_mm",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "shots",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "mode",
+          "required": false,
+          "default": "single"
+        },
+        {
+          "name": "bonus",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "penalty",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "maneuver",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "bypass",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "conditions",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "spend_turn",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "destination",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false
+    },
+    "combat_reaction": {
+      "parameters": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "weapon",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "kind",
+          "required": false,
+          "default": "melee"
+        },
+        {
+          "name": "reaction",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "defense_weapon",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "distance_mm",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "shots",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "mode",
+          "required": false,
+          "default": "single"
+        },
+        {
+          "name": "bonus",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "penalty",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "maneuver",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "bypass",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "conditions",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "spend_turn",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "destination",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false
+    },
+    "combat_end": {
+      "parameters": [],
+      "extra": false
+    },
+    "reload": {
+      "parameters": [
+        {
+          "name": "weapon",
+          "required": true
+        },
+        {
+          "name": "ammunition",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "kind",
+          "required": false,
+          "default": "loose"
+        },
+        {
+          "name": "fire_one",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "target",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "reaction",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "distance_mm",
+          "required": false,
+          "default": 0
+        }
+      ],
+      "extra": false
+    },
+    "chase_start": {
+      "parameters": [
+        {
+          "name": "participants",
+          "required": true
+        },
+        {
+          "name": "route",
+          "required": true
+        }
+      ],
+      "extra": false
+    },
+    "chase_move": {
+      "parameters": [
+        {
+          "name": "destination",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "caution",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "acceleration",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "extra": false
+    },
+    "chase_end": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false
+    },
+    "treat": {
+      "parameters": [],
+      "extra": true,
+      "authoringParameters": [
+        {
+          "name": "patient",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "required": true
+        },
+        {
+          "name": "healer",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "wound",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "pushed",
+          "required": false,
+          "default": false
+        }
+      ]
+    }
+  },
+  "mechanisms": {
+    "character.begin": {
+      "parameters": [
+        {
+          "name": "occupation",
+          "required": true
+        },
+        {
+          "name": "age",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 13,
+        "endLine": 13
+      }
+    },
+    "character.build": {
+      "parameters": [
+        {
+          "name": "occupation",
+          "required": true
+        },
+        {
+          "name": "age",
+          "required": true
+        },
+        {
+          "name": "method",
+          "required": true
+        },
+        {
+          "name": "allocation",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "age_reductions",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "occupational",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "personal",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "selected_slots",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "choices",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "phase",
+          "required": false,
+          "default": "complete"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 14,
+        "endLine": 14
+      }
+    },
+    "entity.instantiate": {
+      "parameters": [
+        {
+          "name": "template",
+          "required": true
+        },
+        {
+          "name": "instance_key",
+          "required": true
+        },
+        {
+          "name": "location",
+          "required": true
+        },
+        {
+          "name": "owner",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 12,
+        "endLine": 12
+      }
+    },
+    "entity.spawn": {
+      "parameters": [
+        {
+          "name": "entity",
+          "required": true
+        },
+        {
+          "name": "destination",
+          "required": true
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 15,
+        "endLine": 15
+      }
+    },
+    "character.attribute": {
+      "parameters": [
+        {
+          "name": "code",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 16,
+        "endLine": 20
+      }
+    },
+    "character.growth_mark": {
+      "parameters": [
+        {
+          "name": "skill",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 21,
+        "endLine": 26
+      }
+    },
+    "character.skill": {
+      "parameters": [
+        {
+          "name": "skill",
+          "required": true
+        },
+        {
+          "name": "amount",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 27,
+        "endLine": 32
+      }
+    },
+    "character.development": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 33,
+        "endLine": 43
+      }
+    },
+    "character.training": {
+      "parameters": [
+        {
+          "name": "skill",
+          "required": true
+        },
+        {
+          "name": "work_completed",
+          "required": true
+        },
+        {
+          "name": "work_required",
+          "required": true
+        },
+        {
+          "name": "attendance_satisfied",
+          "required": true
+        },
+        {
+          "name": "course_key",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 44,
+        "endLine": 49
+      }
+    },
+    "character.age": {
+      "parameters": [
+        {
+          "name": "new_age",
+          "required": true
+        },
+        {
+          "name": "reductions",
+          "required": true
+        },
+        {
+          "name": "magical",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 50,
+        "endLine": 54
+      }
+    },
+    "character.background": {
+      "parameters": [
+        {
+          "name": "text",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 55,
+        "endLine": 55
+      }
+    },
+    "character.luck_recovery": {
+      "parameters": [
+        {
+          "name": "session_key",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 56,
+        "endLine": 60
+      }
+    },
+    "character.professional_transfer": {
+      "parameters": [
+        {
+          "name": "source",
+          "required": true
+        },
+        {
+          "name": "groups",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 61,
+        "endLine": 67
+      }
+    },
+    "item.purchase": {
+      "parameters": [
+        {
+          "name": "item",
+          "required": true
+        },
+        {
+          "name": "source",
+          "required": true
+        },
+        {
+          "name": "required_credit",
+          "required": true
+        },
+        {
+          "name": "era_allowed",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "quantity",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 68,
+        "endLine": 68
+      }
+    },
+    "item.equip": {
+      "parameters": [
+        {
+          "name": "item",
+          "required": true
+        },
+        {
+          "name": "slot",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "attachment",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/characters.ts",
+        "line": 69,
+        "endLine": 74
+      }
+    },
+    "health.treat": {
+      "parameters": [
+        {
+          "name": "patient",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "required": true
+        },
+        {
+          "name": "healer",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "wound",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "pushed",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 10,
+        "endLine": 17
+      }
+    },
+    "health.recovery": {
+      "parameters": [
+        {
+          "name": "days",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "rested",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "nursing",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "adverse",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 18,
+        "endLine": 23
+      }
+    },
+    "health.hazard": {
+      "parameters": [
+        {
+          "name": "kind",
+          "required": true
+        },
+        {
+          "name": "expression",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "strenuous",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "already_failing",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 24,
+        "endLine": 28
+      }
+    },
+    "health.revive": {
+      "parameters": [
+        {
+          "name": "hp",
+          "required": true
+        },
+        {
+          "name": "eligibility",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "major_wound",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 29,
+        "endLine": 35
+      }
+    },
+    "world.relocate": {
+      "parameters": [
+        {
+          "name": "destination",
+          "required": true
+        },
+        {
+          "name": "eligibility",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 36,
+        "endLine": 39
+      }
+    },
+    "sanity.host": {
+      "parameters": [
+        {
+          "name": "operation",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "text",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 40,
+        "endLine": 45
+      }
+    },
+    "sanity.safe_rest": {
+      "parameters": [
+        {
+          "name": "safety",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 46,
+        "endLine": 50
+      }
+    },
+    "sanity.reality": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 51,
+        "endLine": 58
+      }
+    },
+    "sanity.hardening": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 59,
+        "endLine": 64
+      }
+    },
+    "sanity.insight": {
+      "parameters": [
+        {
+          "name": "route",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 65,
+        "endLine": 68
+      }
+    },
+    "sanity.multiple": {
+      "parameters": [
+        {
+          "name": "sources",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/health.ts",
+        "line": 69,
+        "endLine": 82
+      }
+    },
+    "magic.believe": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "encounter_loss",
+          "required": false,
+          "default": 0
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 13,
+        "endLine": 13
+      }
+    },
+    "magic.reading": {
+      "parameters": [
+        {
+          "name": "book",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "reason",
+          "required": false,
+          "default": "主持确认阅读完成"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 14,
+        "endLine": 19
+      }
+    },
+    "magic.book_reward": {
+      "parameters": [
+        {
+          "name": "skill",
+          "required": true
+        },
+        {
+          "name": "gain",
+          "required": true
+        },
+        {
+          "name": "san_loss",
+          "required": false,
+          "default": "0"
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 20,
+        "endLine": 25
+      }
+    },
+    "magic.learn": {
+      "parameters": [
+        {
+          "name": "spell",
+          "required": true
+        },
+        {
+          "name": "source",
+          "required": true
+        },
+        {
+          "name": "eligibility",
+          "required": true
+        },
+        {
+          "name": "work",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "book",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 26,
+        "endLine": 32
+      }
+    },
+    "magic.cast": {
+      "parameters": [
+        {
+          "name": "spell",
+          "required": true
+        },
+        {
+          "name": "targets",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "pushed",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "interrupted",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "phase",
+          "required": false,
+          "default": "begin"
+        },
+        {
+          "name": "deep",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 12,
+        "endLine": 12
+      }
+    },
+    "magic.deep": {
+      "parameters": [
+        {
+          "name": "spell",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 33,
+        "endLine": 37
+      }
+    },
+    "magic.mp_recovery": {
+      "parameters": [
+        {
+          "name": "hours",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 38,
+        "endLine": 38
+      }
+    },
+    "magic.pow_growth": {
+      "parameters": [
+        {
+          "name": "qualification",
+          "required": true
+        },
+        {
+          "name": "award_key",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 39,
+        "endLine": 42
+      }
+    },
+    "magic.invocation": {
+      "parameters": [
+        {
+          "name": "family",
+          "required": true
+        },
+        {
+          "name": "mp",
+          "required": true
+        },
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "conditions",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "options",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "on_success",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 43,
+        "endLine": 54
+      }
+    },
+    "magic.arrival": {
+      "parameters": [
+        {
+          "name": "target",
+          "required": true
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 55,
+        "endLine": 57
+      }
+    },
+    "magic.command": {
+      "parameters": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "choice",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 58,
+        "endLine": 58
+      }
+    },
+    "magic.spontaneous": {
+      "parameters": [
+        {
+          "name": "recipe",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "target",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "pushed",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/magic.ts",
+        "line": 59,
+        "endLine": 65
+      }
+    },
+    "combat.aim": {
+      "parameters": [
+        {
+          "name": "weapon",
+          "required": true
+        },
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat.ts",
+        "line": 26,
+        "endLine": 30
+      }
+    },
+    "combat.repair": {
+      "parameters": [
+        {
+          "name": "weapon",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat.ts",
+        "line": 31,
+        "endLine": 38
+      }
+    },
+    "combat.stay_conscious": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat.ts",
+        "line": 39,
+        "endLine": 51
+      }
+    },
+    "effect.add": {
+      "parameters": [
+        {
+          "name": "code",
+          "required": true
+        },
+        {
+          "name": "parameters",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat.ts",
+        "line": 52,
+        "endLine": 52
+      }
+    },
+    "combat.turn": {
+      "parameters": [
+        {
+          "name": "operation",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat.ts",
+        "line": 25,
+        "endLine": 25
+      }
+    },
+    "effect.advance": {
+      "parameters": [
+        {
+          "name": "code",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "unit",
+          "required": false,
+          "default": "round"
+        },
+        {
+          "name": "elapsed",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/ongoing-effects.ts",
+        "line": 11,
+        "endLine": 32
+      }
+    },
+    "health.check": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat.ts",
+        "line": 57,
+        "endLine": 62
+      }
+    },
+    "effect.end": {
+      "parameters": [
+        {
+          "name": "code",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "reason",
+          "required": false,
+          "default": "host"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat.ts",
+        "line": 53,
+        "endLine": 56
+      }
+    },
+    "check.opposed": {
+      "parameters": [
+        {
+          "name": "attribute",
+          "required": true
+        },
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "strategy",
+          "required": false,
+          "default": "opposed"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/checks.ts",
+        "line": 9,
+        "endLine": 12
+      }
+    },
+    "check.group": {
+      "parameters": [
+        {
+          "name": "actors",
+          "required": true
+        },
+        {
+          "name": "skill",
+          "required": true
+        },
+        {
+          "name": "eligibility",
+          "required": true
+        },
+        {
+          "name": "requirement",
+          "required": false,
+          "default": "all"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/checks.ts",
+        "line": 13,
+        "endLine": 17
+      }
+    },
+    "check.group_luck": {
+      "parameters": [
+        {
+          "name": "actors",
+          "required": true
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase-groups.ts",
+        "line": 23,
+        "endLine": 23
+      }
+    },
+    "check.npc_luck": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": true
+        },
+        {
+          "name": "skill",
+          "required": true
+        },
+        {
+          "name": "desired",
+          "required": true
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/checks.ts",
+        "line": 18,
+        "endLine": 23
+      }
+    },
+    "check.social": {
+      "parameters": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "approach",
+          "required": true
+        },
+        {
+          "name": "attitude",
+          "required": true
+        },
+        {
+          "name": "eligibility",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/checks.ts",
+        "line": 24,
+        "endLine": 28
+      }
+    },
+    "check.cooperate": {
+      "parameters": [
+        {
+          "name": "attribute",
+          "required": true
+        },
+        {
+          "name": "actors",
+          "required": true
+        },
+        {
+          "name": "challenge",
+          "required": true
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/checks.ts",
+        "line": 29,
+        "endLine": 33
+      }
+    },
+    "combat.ready": {
+      "parameters": [
+        {
+          "name": "weapon",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat-extra.ts",
+        "line": 13,
+        "endLine": 20
+      }
+    },
+    "combat.surprise": {
+      "parameters": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "perception",
+          "required": false,
+          "default": "spot_hidden"
+        },
+        {
+          "name": "helpless",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat-extra.ts",
+        "line": 21,
+        "endLine": 26
+      }
+    },
+    "combat.sweep": {
+      "parameters": [
+        {
+          "name": "weapon",
+          "required": true
+        },
+        {
+          "name": "segments",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat-extra.ts",
+        "line": 27,
+        "endLine": 39
+      }
+    },
+    "combat.suppress": {
+      "parameters": [
+        {
+          "name": "weapon",
+          "required": true
+        },
+        {
+          "name": "targets",
+          "required": true
+        },
+        {
+          "name": "reactions",
+          "required": true
+        },
+        {
+          "name": "shots",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "distance_mm",
+          "required": false,
+          "default": 0
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat-extra.ts",
+        "line": 40,
+        "endLine": 57
+      }
+    },
+    "combat.missile": {
+      "parameters": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "weapon",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "reaction",
+          "required": false,
+          "default": "dodge"
+        },
+        {
+          "name": "distance_mm",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "thrown",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat-extra.ts",
+        "line": 58,
+        "endLine": 70
+      }
+    },
+    "combat.move": {
+      "parameters": [
+        {
+          "name": "destination",
+          "required": true
+        },
+        {
+          "name": "distance_yards",
+          "required": true
+        },
+        {
+          "name": "kind",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/combat-extra.ts",
+        "line": 71,
+        "endLine": 75
+      }
+    },
+    "vehicle.board": {
+      "parameters": [
+        {
+          "name": "vehicle",
+          "required": true
+        },
+        {
+          "name": "role",
+          "required": true
+        },
+        {
+          "name": "seat",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/vehicles.ts",
+        "line": 16,
+        "endLine": 23
+      }
+    },
+    "vehicle.leave": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/vehicles.ts",
+        "line": 24,
+        "endLine": 27
+      }
+    },
+    "vehicle.damage": {
+      "parameters": [
+        {
+          "name": "vehicle",
+          "required": true
+        },
+        {
+          "name": "damage",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "build_loss",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "collision_target",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/vehicles.ts",
+        "line": 28,
+        "endLine": 28
+      }
+    },
+    "vehicle.accident": {
+      "parameters": [
+        {
+          "name": "vehicle",
+          "required": true
+        },
+        {
+          "name": "severity",
+          "required": true
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/vehicles.ts",
+        "line": 29,
+        "endLine": 36
+      }
+    },
+    "vehicle.collide": {
+      "parameters": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "skill",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "target_skill",
+          "required": false,
+          "default": "drive_auto"
+        },
+        {
+          "name": "reaction",
+          "required": false,
+          "default": "dodge"
+        },
+        {
+          "name": "maneuver",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "severity",
+          "required": false,
+          "default": "minor"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/vehicle-extra.ts",
+        "line": 14,
+        "endLine": 42
+      }
+    },
+    "vehicle.driver_check": {
+      "parameters": [
+        {
+          "name": "vehicle",
+          "required": true
+        },
+        {
+          "name": "skill",
+          "required": true
+        },
+        {
+          "name": "severity",
+          "required": true
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/vehicle-extra.ts",
+        "line": 43,
+        "endLine": 51
+      }
+    },
+    "vehicle.component": {
+      "parameters": [
+        {
+          "name": "vehicle",
+          "required": true
+        },
+        {
+          "name": "part",
+          "required": true
+        },
+        {
+          "name": "damage",
+          "required": true
+        },
+        {
+          "name": "penetrating",
+          "required": true
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/vehicle-extra.ts",
+        "line": 52,
+        "endLine": 60
+      }
+    },
+    "chase.attack": {
+      "parameters": [
+        {
+          "name": "target",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "weapon",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "reaction",
+          "required": false,
+          "default": "dodge"
+        },
+        {
+          "name": "kind",
+          "required": false,
+          "default": "melee"
+        },
+        {
+          "name": "distance_mm",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "shots",
+          "required": false,
+          "default": 1
+        },
+        {
+          "name": "mode",
+          "required": false,
+          "default": "single"
+        },
+        {
+          "name": "moving",
+          "required": false,
+          "default": false
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase.ts",
+        "line": 28,
+        "endLine": 54
+      }
+    },
+    "chase.wait": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase.ts",
+        "line": 64,
+        "endLine": 66
+      }
+    },
+    "chase.accelerate": {
+      "parameters": [
+        {
+          "name": "path",
+          "required": true
+        },
+        {
+          "name": "skill",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase.ts",
+        "line": 67,
+        "endLine": 82
+      }
+    },
+    "chase.obstacle": {
+      "parameters": [
+        {
+          "name": "from_node",
+          "required": true
+        },
+        {
+          "name": "to_node",
+          "required": true
+        },
+        {
+          "name": "hazard",
+          "required": true
+        },
+        {
+          "name": "durability",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase.ts",
+        "line": 83,
+        "endLine": 83
+      }
+    },
+    "chase.break_barrier": {
+      "parameters": [
+        {
+          "name": "to_node",
+          "required": true
+        },
+        {
+          "name": "weapon",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "ram",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "accident_severity",
+          "required": false,
+          "default": null
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase.ts",
+        "line": 84,
+        "endLine": 98
+      }
+    },
+    "chase.random_hazard": {
+      "parameters": [
+        {
+          "name": "table",
+          "required": true
+        },
+        {
+          "name": "request_key",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "bonus",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "penalty",
+          "required": false,
+          "default": 0
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase.ts",
+        "line": 99,
+        "endLine": 107
+      }
+    },
+    "chase.sudden": {
+      "parameters": [
+        {
+          "name": "side",
+          "required": true
+        },
+        {
+          "name": "actors",
+          "required": true
+        },
+        {
+          "name": "success",
+          "required": true
+        },
+        {
+          "name": "failure",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase-groups.ts",
+        "line": 24,
+        "endLine": 29
+      }
+    },
+    "chase.passenger": {
+      "parameters": [
+        {
+          "name": "operation",
+          "required": true
+        },
+        {
+          "name": "skill",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "weapon",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "target",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "distance_mm",
+          "required": false,
+          "default": 0
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase-groups.ts",
+        "line": 30,
+        "endLine": 47
+      }
+    },
+    "chase.split": {
+      "parameters": [
+        {
+          "name": "actors",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase-groups.ts",
+        "line": 48,
+        "endLine": 63
+      }
+    },
+    "chase.hide": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "vehicle_skill",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "visible",
+          "required": false,
+          "default": false
+        },
+        {
+          "name": "trace_available",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "contact_lost_turns",
+          "required": false,
+          "default": 0
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "default": 3
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase.ts",
+        "line": 55,
+        "endLine": 63
+      }
+    },
+    "chase.change": {
+      "parameters": [
+        {
+          "name": "operation",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": true
+        },
+        {
+          "name": "mode",
+          "required": false,
+          "default": "land"
+        },
+        {
+          "name": "vehicle",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "skill",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "role",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "node",
+          "required": false,
+          "default": null
+        },
+        {
+          "name": "group_actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/chase-groups.ts",
+        "line": 64,
+        "endLine": 92
+      }
+    },
+    "creature.regenerate": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/ongoing-effects.ts",
+        "line": 33,
+        "endLine": 36
+      }
+    },
+    "creature.reset_shield": {
+      "parameters": [
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/ongoing-effects.ts",
+        "line": 37,
+        "endLine": 42
+      }
+    },
+    "health.poison_exposure": {
+      "parameters": [
+        {
+          "name": "hazard",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        },
+        {
+          "name": "doses",
+          "required": false,
+          "default": 1
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/ongoing-effects.ts",
+        "line": 43,
+        "endLine": 54
+      }
+    },
+    "item.activate": {
+      "parameters": [
+        {
+          "name": "item",
+          "required": true
+        },
+        {
+          "name": "operation",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false,
+          "default": "self"
+        }
+      ],
+      "extra": false,
+      "authoring": {
+        "source": "src/mechanisms/ongoing-effects.ts",
+        "line": 55,
+        "endLine": 58
+      }
+    },
+    "module.lightless.hall_progress": {
+      "parameters": [
+        {
+          "name": "stage",
+          "required": true
+        }
+      ],
+      "extra": false
+    },
+    "module.lightless.start": {
+      "parameters": [
+        {
+          "name": "enemy",
+          "required": false
+        }
+      ],
+      "extra": false
+    },
+    "module.lightless.attack": {
+      "parameters": [
+        {
+          "name": "reaction",
+          "required": true
+        },
+        {
+          "name": "actor",
+          "required": false
+        },
+        {
+          "name": "target",
+          "required": false
+        }
+      ],
+      "extra": false
+    },
+    "module.lightless.player_attack": {
+      "parameters": [
+        {
+          "name": "enemy",
+          "required": false
+        },
+        {
+          "name": "weapon",
+          "required": false
+        },
+        {
+          "name": "weakpoint",
+          "required": false
+        },
+        {
+          "name": "melee",
+          "required": false
+        },
+        {
+          "name": "shots",
+          "required": false
+        }
+      ],
+      "extra": false
+    },
+    "module.lightless.detach": {
+      "parameters": [],
+      "extra": false
+    },
+    "module.lightless.victory": {
+      "parameters": [
+        {
+          "name": "enemy",
+          "required": false
+        }
+      ],
+      "extra": false
+    },
+    "module.lightless.incapacity": {
+      "parameters": [],
+      "extra": false
+    },
+    "module.lightless.retreat": {
+      "parameters": [
+        {
+          "name": "destination",
+          "required": true
+        }
+      ],
+      "extra": false
+    },
+    "module.lightless.pursue": {
+      "parameters": [
+        {
+          "name": "enemy",
+          "required": false
+        }
+      ],
+      "extra": false
+    },
+    "module.lightless.aftermath": {
+      "parameters": [
+        {
+          "name": "operation",
+          "required": true
+        }
+      ],
+      "extra": false
+    },
+    "module.lightless.bout": {
+      "parameters": [],
+      "extra": false
+    },
+    "module.lightless.sanity": {
+      "parameters": [
+        {
+          "name": "success_loss",
+          "required": true
+        },
+        {
+          "name": "failure_loss",
+          "required": true
+        },
+        {
+          "name": "fear_key",
+          "required": true
+        },
+        {
+          "name": "cap",
+          "required": true
+        }
+      ],
+      "extra": false
+    },
+    "module.lightless.flight": {
+      "parameters": [],
+      "extra": false
+    }
+  }
+}

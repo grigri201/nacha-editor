@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {nativeEditor} from './fixtures/native-editor.mjs'
+import {moduleCreationFixture} from './fixtures/module-creation.ts'
+import {pixel} from './fixtures/generated-image.ts'
+import {syntheticPdf} from './fixtures/pdf.ts'
+import {encode} from '../../packages/contracts/codec.ts'
+
+test('native tools share saved drafts, isolate window handles and undo, and close subscriptions',async t=>{
+  const {call,channel,fetchEditor,close,tools}=await nativeEditor(t)
+  assert.equal(tools.size,38)
+  assert.equal((await call('editor_get_schema')).rule_id,'rule-coc7')
+  const {module_id,revision,document}=await call('editor_create_module',moduleCreationFixture)
+  const modified=await call('editor_apply_changes',{module_id,expected_revision:revision,
+    operations:'[{"op":"set_module","fields":{"summary":"更新"}}]'})
+  const read=await call('editor_read_module',{module_id},'second')
+  assert.equal(read.document.summary,'更新')
+  await assert.rejects(call('editor_undo',{module_id,expected_revision:modified.revision},'second'),/没有可撤销/)
+  const restored=await call('editor_replace_module',{module_id,expected_revision:modified.revision,document:encode(document)})
+  assert.equal(restored.revision,revision)
+  const detach=channel.attach('first','key',request=>channel.reply('first','key',request.id,{value:{state_id:'saved'}}))
+  const shared=await call('storyboard_share_window',{},'first')
+  await assert.rejects(call('editor_get_panel_state',{panel_id:shared.panel_id},'second'),/窗口不属于/)
+  detach()
+  await assert.rejects(call('editor_get_panel_state',{panel_id:shared.panel_id},'first'),/窗口不属于/)
+  const events=await fetchEditor('http://nacha.internal/api/module-changes')
+  const stream=events.body.getReader()
+  assert.match(new TextDecoder().decode((await stream.read()).value),/data: list/)
+  close()
+  assert.equal((await stream.read()).done,true)
+})
+
+test('workspace files, image projections, ranged reads and manuscript downloads use the native host',async t=>{
+  const files=new Map([['/work/pixel.png',pixel],['/work/page.pdf',syntheticPdf()]])
+  const imageRef={id:'fixture-image'}
+  const services={
+    workingDirectory:{ensure:async()=>'/work'},
+    fs:{
+      resolve:async(path,{cwd})=>{assert.equal(cwd,'/work');return path},
+      stat:async path=>files.has(path)?{type:'file'}:undefined,
+      readBytes:async(path,signal,limit)=>{signal.throwIfAborted();assert.ok(files.get(path).length<=limit);return files.get(path)},
+    },
+    attachments:{saveImages:async images=>{assert.deepEqual(images,[{mediaType:'image/png',data:pixel}]);return [imageRef]}},
+    llm:{resolveModelInfo:async()=>({inputModalities:['image']})},
+  }
+  const {call,tools,fetchEditor}=await nativeEditor(t,services)
+  const draft=await call('editor_create_module',moduleCreationFixture),module_id=draft.module_id
+  const upload=async(path,expected_revision)=>call('editor_import_asset',{module_id,expected_revision,path})
+  await assert.rejects(upload('/work/absent.png',draft.revision),/文件/)
+  const img=await upload('/work/pixel.png',draft.revision)
+  const pdf=await upload('/work/page.pdf',img.revision)
+  const page=await call('editor_read_asset',{module_id,asset_id:pdf.asset.id})
+  assert.match(JSON.stringify(page),/Synthetic PDF text/)
+  const tool=tools.get('editor_read_asset'),exec={name:tool.name,agent:{session:{id:'first'},options:{provider:'fake',model:'fixture'}},signal:new AbortController().signal}
+  const value=await tool.execute({module_id,asset_id:img.asset.id},exec)
+  const content=tool.output.render(exec,value)
+  assert.deepEqual(tool.projectContent(exec,{value,content}),[...content,{type:'image',attachment:imageRef}])
+  const get=(url,options)=>fetchEditor('http://nacha.internal'+url.replace('/solo-trpg-storyboard',''),options)
+  const part=await get(img.file_url,{headers:{range:'bytes=0-7'}})
+  assert.equal(part.status,206)
+  assert.deepEqual(Buffer.from(await part.arrayBuffer()),pixel.subarray(0,8))
+  for(const format of ['markdown','pdf']){
+    const receipt=await call('editor_export_manuscript',{module_id,expected_revision:pdf.revision,format})
+    const response=await get(receipt.download_url)
+    assert.equal(response.status,200)
+    const bytes=Buffer.from(await response.arrayBuffer())
+    assert.equal(bytes.length,receipt.bytes)
+    assert.ok(format==='pdf'?bytes.subarray(0,5).equals(Buffer.from('%PDF-')):bytes.subarray(0,2).equals(Buffer.from('PK')))
+  }
+})
