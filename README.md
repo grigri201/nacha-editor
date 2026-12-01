@@ -8,27 +8,33 @@
 
 Nacha 是 DeepSeek Harness Desktop（DSH）的 CoC7 模组编辑器。你可以在故事板上编排剧情、地点和角色，也可以在 DSH 聊天里直接修改草稿。
 
+给调查员写下一条线索后，可以在同一张故事板上安排谁会透露它、何时开口，以及一次失败的检定会把调查引向哪里。用时间轴排练对白和行动，定稿后可导出整本 PDF、分幕 PDF 或带配图的 Markdown。
+
 ## 让 AI 安装
 
 把这句话发给能操作本机终端的 AI：
 
-请按 https://github.com/grigri201/nacha-editor 的 README 安装 Nacha。优先使用已有的插件安装包。需要从源码构建时，再检查 Node.js 和 npm。安装后帮我确认 DSH 侧边栏能打开「模组编辑器」。
+请按 https://github.com/grigri201/nacha-editor 的 README 安装 Nacha。优先使用 GitHub Releases 中的插件安装包。需要从源码构建时，再检查 Node.js 和 npm。安装后帮我确认 DSH 侧边栏能打开「模组编辑器」。
 
 ## 安装步骤
 
-先安装 DSH Desktop（macOS 兼容基线为 `0.2.3-alpha.2`），打开一次以初始化桌面配置，然后完全退出。
+先安装 DSH Desktop（macOS 兼容基线为 `0.2.3-alpha.2`），打开一次以初始化桌面配置。
+
+### 从 DSH Market 安装
+
+市场收录后，在 DSH Desktop 的「插件 → 插件市场」搜索 **Nacha**，核对仓库为 `grigri201/nacha-editor`，选择安装并按桌面提示启用。市场中还搜不到时，可从 GitHub Releases 下载安装包，或按下文从源码安装。
 
 ### 已有插件安装包（`.tgz`）
 
-把安装包放到准备长期保留的位置。macOS 可直接使用 DSH 自带的命令，把最后一个参数换成安装包的实际绝对路径：
+在 GitHub Releases 的 **Assets** 中选择 `dsh-solo-trpg-editor-0.1.1.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，完全退出 DSH Desktop，然后在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
 
 ```sh
-"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/dsh-solo-trpg-editor-0.2.0.tgz"
+"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/dsh-solo-trpg-editor-0.1.1.tgz"
 ```
 
 ### 从源码安装
 
-需要 Node.js 24.18.0 或更高的 24.x 和 npm。[下载源码 ZIP](https://github.com/grigri201/nacha-editor/archive/refs/heads/main.zip) 并解压，或使用已有仓库。在源码根目录运行：
+需要 Node.js 24.18.0 或更高的 24.x 和 npm。完全退出 DSH Desktop，然后在解压后的源码根目录或已有仓库中运行以下命令。[下载源码 ZIP](https://github.com/grigri201/nacha-editor/archive/refs/heads/main.zip)
 
 ```sh
 npm ci
@@ -40,5 +46,11 @@ npm run install:dsh
 ### 确认安装成功
 
 重新打开 DSH，点击侧边栏的 **模组编辑器**（英文为 **Module Editor**）。看到模组目录和创建草稿的入口，即表示安装成功。
+
+### 第一次写模组
+
+在「模组目录」点「创建模组」，填写名称和首个地点。进入故事板后，从「角色」添加一名证人，在角色的「新增对话」写下第一句证词。也可以在故事板聊天里问「这一幕有哪些角色，分别在什么时候出现？」来核对安排。
+
+草稿数据库默认位于 `~/.dsh/nacha/editor.sqlite3`，模组资料默认在 `~/.dsh/nacha/modules/`。已有 `~/.dsh/nacha/config.json` 的安装使用其中 `database` 和 `modules` 指定的位置。
 
 [MIT 许可证](LICENSE) · [第三方声明](docs/third-party.md)
