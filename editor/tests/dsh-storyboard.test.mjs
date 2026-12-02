@@ -62,7 +62,7 @@ test('the storyboard preset keeps the standard composition and appends instructi
   assert.deepEqual(preset.plugins.slice(0,-1), plugins)
   assert.notEqual(preset.plugins[0].config, plugins[0].config)
   const added = preset.plugins.at(-1)
-  assert.equal(added.name, 'dsh-solo-trpg-editor/instructions')
+  assert.equal(added.name, 'nacha/instructions')
   installInstructions({systemPrompt:{
     getSectionOrder:key => {assert.equal(key,'DEPLOYMENT_PERSONA_SUFFIX'); return 10200},
     section:value => {section = value},

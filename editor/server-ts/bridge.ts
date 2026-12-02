@@ -19,6 +19,9 @@ export interface BridgeRequest {json?:JsonValue;headers?:Record<string,string>;p
 export class EditorBridge {
   readonly lock = new AsyncLock();
   readonly history = new Map<string,History>();
+  releaseSession(session:string) {
+    for (const key of this.history.keys()) if (JSON.parse(key)[0] === session) this.history.delete(key);
+  }
   constructor(readonly origin:string,readonly fetcher:typeof fetch,readonly maxUpload = 128*1024*1024) {}
   async raw(method:string,path:string,options:BridgeRequest = {}):Promise<Response> {
     const url = new URL('/api'+path,this.origin); for (const [k,v] of Object.entries(options.params ?? {})) url.searchParams.set(k,String(v));

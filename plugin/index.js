@@ -3,8 +3,15 @@ import {BoardChannel} from './channel.js'
 import {registerTools} from './tools.js'
 import {openWorkspace} from './host/workspace.js'
 import {randomUUID} from 'node:crypto'
+import Schema from '@deepseek-ai/schemastery'
+import {mcpListener} from './mcp.js'
 
-export const name = 'solo-trpg-editor'
+export const Config = Schema.object({
+  mcpEnabled: Schema.boolean().default(false).volatile(),
+  mcpPort: Schema.number().min(1).max(65535).step(1).default(17831).volatile(),
+})
+
+export const name = 'nacha'
 export const inject = ['webServer', 'tools', 'connection', 'connection.authentication', 'fs', 'workingDirectory']
 const prefix = '/solo-trpg-storyboard/'
 
@@ -19,13 +26,17 @@ async function readBody(req) {
   return JSON.parse(Buffer.concat(chunks).toString())
 }
 
-export function apply(ctx) {
+export function apply(ctx, config) {
   const channel = new BoardChannel()
   ctx.effect(() => {
     const workspace = openWorkspace()
+    const mcp = mcpListener(workspace)
     const streams = new Set()
     try {
       registerTools(ctx, channel, workspace)
+      const configure = () => mcp.configure(config.mcpEnabled.get(), config.mcpPort.get())
+      ctx.on('loader/volatile-update', configure)
+      configure()
       const dispose = ctx.webServer.register({kind: 'prefix', path: prefix.slice(0,-1), auth:'required', async handler(req, res, peer) {
         const parent = ctx.webServer.protocol + '//127.0.0.1:' + ctx.webServer.port
         const url = new URL(req.url, parent)
@@ -44,6 +55,7 @@ export function apply(ctx) {
         if (desktop.peer !== peer) return json(403, {error:'需要 DSH 桌面会话'})
         try {
           const path = url.pathname.slice(prefix.length)
+          if (path === 'mcp-status' && req.method === 'GET') return json(200,mcp.status())
           if (path === 'image-tool' && req.method === 'GET') {
             return json(200,{available:Boolean(ctx.tools.get('storyboard_apply_image'))})
           }
@@ -70,8 +82,9 @@ export function apply(ctx) {
           json(404, {})
         } catch (error) { if (!res.headersSent && !res.destroyed) json(502, {error: error.message || '无法连接编辑器'}) }
       }})
-      return () => {for (const stream of streams) stream.end(); dispose(); workspace.close()}
+      return () => {mcp.close(); for (const stream of streams) stream.end(); dispose(); workspace.close()}
     } catch (error) {
+      mcp.close()
       workspace.close()
       throw error
     }

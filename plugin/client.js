@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-solo-trpg-editor',
+  id: 'nacha',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -11,6 +11,11 @@ window.__ModuleLoader__.load({
     const HelpSuggestions = React.createContext(null)
     const dictionaries = {
       zh: {title:'Nacha', sidebarLabel:'模组编辑器', chat:'DSH 会话', collapse:'收起 DSH 会话', expand:'展开 DSH 会话', retry:'重新连接', select:'选择会话', create:'新建会话', creating:'正在新建…', newSession:'新会话', untitled:'未命名', loading:'正在载入会话…', createFailed:'新建会话失败', openFailed:'打开会话失败', disconnected:'故事板工具连接中断。', occupied:'此会话的故事板已在另一个窗口打开。请选择其他会话，或关闭那里的故事板后重新连接。',
+        mcpHelp:'开启 MCP 后，你可以通过本机的其他 agent 控制模组编辑器。',
+        mcpEnable:'开启 MCP', mcpPort:'MCP 端口', mcpSave:'保存', mcpBusy:'正在连接…',
+        mcpDenied:'无法保存配置，请检查当前设置后重试。', mcpFailed:'MCP 未就绪', mcpOccupied:'端口已被占用，请换一个端口。',
+        mcpPrompt:'给其他 agent 的配置提示', mcpCopy:'复制提示', mcpCopied:'已复制', mcpManual:'请选中下方提示并复制。',
+        mcpText:'请在本机将名为 nacha 的 MCP 服务添加到你的客户端，传输方式为 Streamable HTTP，地址为 {url}。从当前用户主目录的 .dsh/nacha/mcp-token 读取令牌，为请求设置 Authorization: Bearer <令牌>，并将令牌保存在客户端的本地凭据配置中。连接后列出工具，调用 editor_status 确认连接。',
         idle:'会话空闲', writing:'正在书写', attention:'需要用户交互',
         suggestions:'Nacha 帮助', nextStep:'现在我们应该做什么？', nextStepPrompt:'Nacha help：请根据当前草稿和我所在的位置，建议一个现在可以做的下一步。', current:'当前内容',
         resumeDraft:'《…》接下来写什么？', planOpening:'怎样把点子写成开场？', useSource:'手头有原稿，从哪里开始整理？',
@@ -22,6 +27,11 @@ window.__ModuleLoader__.load({
         findClue:'「…」可以怎样获得？', followClue:'获得「…」后能追查什么？',
         passage:'这条通道的通行条件是什么？', passageOutcome:'怎样安排通行失败的后果？'},
       en: {title:'Nacha', sidebarLabel:'Module Editor', chat:'DSH chat', collapse:'Collapse DSH chat', expand:'Expand DSH chat', retry:'Reconnect', select:'Select a session', create:'New session', creating:'Creating…', newSession:'New Session', untitled:'Untitled', loading:'Loading sessions…', createFailed:'Could not create session', openFailed:'Could not open session', disconnected:'Storyboard tools disconnected.', occupied:'This session’s storyboard is open in another window. Choose another session or close the storyboard there and reconnect.',
+        mcpHelp:'Enable MCP to control the module editor through other agents on this computer.',
+        mcpEnable:'Enable MCP', mcpPort:'MCP port', mcpSave:'Save', mcpBusy:'Connecting…',
+        mcpDenied:'Could not save. Check the current settings and try again.', mcpFailed:'MCP unavailable', mcpOccupied:'Port already in use. Choose another port.',
+        mcpPrompt:'Setup prompt for another agent', mcpCopy:'Copy prompt', mcpCopied:'Copied', mcpManual:'Select and copy the prompt below.',
+        mcpText:'Add a local MCP server named nacha to your client using Streamable HTTP at {url}. Read the bearer token from .dsh/nacha/mcp-token in the current user’s home directory, set the Authorization: Bearer <token> header, and store the token in your client’s local credential settings. List tools and call editor_status to verify the connection.',
         idle:'Session idle', writing:'Writing', attention:'Needs your attention',
         suggestions:'Nacha help', nextStep:'What should we do now?', nextStepPrompt:'Nacha help: looking at my draft and current view, suggest one thing I can work on next.', current:'the current selection',
         resumeDraft:'What comes next in “…”?', planOpening:'How can I turn my idea into an opening?', useSource:'How should I start with existing material?',
@@ -484,6 +494,68 @@ window.__ModuleLoader__.load({
       }
       return {id, reference:reference?.sessionId === id ? reference : null, choices, ready, canCreate, creating, create, select, error}
     }
+    function McpSettings({useMcpConfig, save, t}) {
+      const config = useMcpConfig(state => state)
+      const [draft, setDraft] = React.useState(null)
+      const [saving, setSaving] = React.useState(false)
+      const [message, setMessage] = React.useState('')
+      const [status, setStatus] = React.useState(null)
+      const enabled = config.value?.mcpEnabled
+      const port = config.value?.mcpPort
+      React.useEffect(() => {
+        setStatus(null)
+        if (!enabled) return
+        const abort = new AbortController()
+        let timer
+        async function check() {
+          try {
+            const response = await fetch(base + 'mcp-status', {signal:abort.signal, cache:'no-store'})
+            if (!response.ok) throw Error('HTTP ' + response.status)
+            const next = await response.json()
+            if (abort.signal.aborted) return
+            if (next.port === port && ['error','ready'].includes(next.state)) setStatus(next)
+            else timer = setTimeout(check, 400)
+          } catch (error) {
+            if (!abort.signal.aborted) setStatus({state:'error',port,error:error.message})
+          }
+        }
+        check()
+        return () => {abort.abort(); clearTimeout(timer)}
+      }, [enabled,port,config.revision])
+      if (config.status !== 'ready') return null
+      const fields = draft ?? {enabled, port:String(port), revision:config.revision}
+      function edit(change) {
+        setDraft({...fields,...change})
+        setMessage('')
+      }
+      async function submit(event) {
+        event.preventDefault()
+        setSaving(true)
+        try {
+          if (!await save(fields.enabled,Number(fields.port),fields.revision)) throw Error()
+          setMessage('')
+        } catch {setMessage(t('mcpDenied'))}
+        finally {setDraft(null); setSaving(false)}
+      }
+      const live = enabled && status?.port === port ? status : null
+      const prompt = live?.state === 'ready' && t('mcpText').replace('{url}',live.url)
+      return h('section',{style:{display:'grid',gap:10,maxWidth:640}},
+        h('p',{style:{margin:0}},t('mcpHelp')),
+        h('form',{onSubmit:submit,style:{display:'flex',alignItems:'center',flexWrap:'wrap',gap:14}},
+          h('label',null,h('input',{type:'checkbox',checked:fields.enabled,disabled:saving || !config.writable,
+            onChange:e => edit({enabled:e.target.checked})}), ' ', t('mcpEnable')),
+          h('label',null,t('mcpPort'),' ',h('input',{type:'number',min:1,max:65535,step:1,required:true,
+            value:fields.port,disabled:saving || !config.writable,onChange:e => edit({port:e.target.value})})),
+          h('button',{type:'submit',disabled:!draft || saving || !config.writable},t('mcpSave'))),
+        enabled && !live && h('p',{role:'status'},t('mcpBusy')),
+        live?.state === 'error' && h('p',{role:'alert'},live.error === 'EADDRINUSE' ? t('mcpOccupied') : t('mcpFailed') + ' · ' + live.error),
+        prompt && h('label',null,t('mcpPrompt'),h('textarea',{readOnly:true,value:prompt,rows:5,style:{display:'block',width:'100%'}})),
+        prompt && h('button',{type:'button',style:{justifySelf:'start'},onClick:async () => {
+          try {await navigator.clipboard.writeText(prompt); setMessage(t('mcpCopied'))}
+          catch {setMessage(t('mcpManual'))}
+        }},t('mcpCopy')),
+        message && h('span',{role:'status'},message))
+    }
     function Workspace(props) {
       const {useSessions, useSessionStatus, SessionProvider, renderSlot, t} = props
       const catalog = useSessions(state => state)
@@ -514,10 +586,19 @@ window.__ModuleLoader__.load({
             h(SessionProvider, {session:session.reference}, renderSlot(chatSlot, {})))))
     }
     return {
-      inject:['slots','locale','sessions','conversation'],
+      inject:['slots','locale','sessions','conversation','configForms'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(panel, dictionaries))
         const t = ctx.locale.bind(panel)
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name:'plugins.bundle.config', key:'nacha', locale:panel,
+          inject:() => {
+            const form = ctx.configForms.get('nacha')
+            return {hooks:{mcpConfig:form},save:(enabled,port,revision) => form.mutate([
+              {op:'set',path:['mcpEnabled'],value:enabled}, {op:'set',path:['mcpPort'],value:port},
+            ],revision)}
+          },
+        }, props => props.view === 'summary' ? null : h(McpSettings,props)))
         ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
           name:'conversation.input.dock', id:panel + '.prompts', order:30, locale:panel,
           inject:sessionId => ({
@@ -540,7 +621,7 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name:'sidebar.panellist', id:panel, order:1, label:() => t('sidebarLabel'),
         }, ({size}) => h('img',{
-          width:size, height:size, alt:'', src:'/plugins/dsh-solo-trpg-editor/assets/nacha-icon.png',
+          width:size, height:size, alt:'', src:'/plugins/nacha/assets/nacha-icon.png',
           style:{filter:'drop-shadow(1px 0 0 white) drop-shadow(-1px 0 0 white) drop-shadow(0 1px 0 white) drop-shadow(0 -1px 0 white)'},
         })))
       },

@@ -20,21 +20,23 @@ Nacha 是 DeepSeek Harness Desktop（DSH）的 CoC7 模组编辑器。你可以�
 
 先安装 DSH Desktop（macOS 兼容基线为 `0.2.3-alpha.2`），打开一次以初始化桌面配置。
 
+从旧包 `dsh-solo-trpg-editor` 升级时，先记下原有 MCP 设置，在「插件 → 已安装」卸载旧包，再安装 `nacha` 并重启 DSH Desktop。如原先已启用 MCP，在「插件 → Nacha」恢复开关和端口。新包继续使用现有 Nacha 数据目录。
+
 ### 从 DSH Market 安装
 
 市场收录后，在 DSH Desktop 的「插件 → 插件市场」搜索 **Nacha**，核对仓库为 `grigri201/nacha-editor`，选择安装并按桌面提示启用。市场中还搜不到时，可从 GitHub Releases 下载安装包，或按下文从源码安装。
 
 ### 已有插件安装包（`.tgz`）
 
-在 GitHub Releases 的 **Assets** 中选择 `nacha-v0.1.3.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，完全退出 DSH Desktop，然后在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
+在 GitHub Releases 的 **Assets** 中选择 `nacha-v0.1.4.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，再在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
 
 ```sh
-"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/nacha-v0.1.3.tgz"
+"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/nacha-v0.1.4.tgz"
 ```
 
 ### 从源码安装
 
-需要 Node.js 24.18.0 或更高的 24.x 和 npm。完全退出 DSH Desktop，然后在解压后的源码根目录或已有仓库中运行以下命令。[下载源码 ZIP](https://github.com/grigri201/nacha-editor/archive/refs/heads/main.zip)
+需要 Node.js 24.18.0 或更高的 24.x 和 npm。在解压后的源码根目录或已有仓库中运行以下命令。[下载源码 ZIP](https://github.com/grigri201/nacha-editor/archive/refs/heads/main.zip)
 
 ```sh
 npm ci
@@ -45,7 +47,13 @@ npm run install:dsh
 
 ### 确认安装成功
 
-重新打开 DSH，点击侧边栏的 **模组编辑器**（英文为 **Module Editor**）。看到模组目录和创建草稿的入口，即表示安装成功。
+在 DSH Desktop 的侧边栏点击 **模组编辑器**（英文为 **Module Editor**）。看到模组目录和创建草稿的入口，即表示安装成功。
+
+### 让本机其他 agent 连接 Nacha
+
+打开 DSH Desktop 的「插件 → Nacha」，勾选「开启 MCP」，填写端口并保存。MCP 默认关闭，默认端口为 `17831`。启用成功后，点击「复制提示」，把文字发给同一台电脑上的 agent。提示中包含当前的 Streamable HTTP 地址和本机令牌的位置。客户端可以调用 `editor_status` 验证连接，再用 `editor_list_modules` 查看模组目录。
+
+连接后的 agent 可以读写当前 Nacha 工作区的草稿。操作故事板时，可用模组 ID 读取快照；实时窗口和从磁盘导入文件由 DSH 桌面会话处理。修改端口后请重新复制提示并更新客户端；关闭开关并保存会断开现有 MCP 连接。
 
 ### 第一次写模组
 

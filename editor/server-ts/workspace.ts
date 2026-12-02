@@ -29,6 +29,7 @@ export function createWorkspace(config:Paths,fonts:PdfFontCache) {
     const bridge=new EditorBridge('http://nacha.internal',dispatch);
     const tools=editingTools(bridge);
     return {fetch:dispatch,tools:tools.entries,context:toolContext,maxUpload:bridge.maxUpload,
+      releaseSession:(session:string)=>bridge.releaseSession(session),
       close(){if(!stop.signal.aborted){stop.abort();store.close();}}};
   } catch(error) {stop.abort();store.close();throw error;}
 }
