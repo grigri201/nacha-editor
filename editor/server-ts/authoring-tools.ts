@@ -117,15 +117,21 @@ export function registerAuthoringTools(server:ToolRegistry,bridge:EditorBridge){
     async({module_id,expected_revision,format,layout})=>{
       if(format==='markdown'&&layout!=='whole')throw Error('Markdown 导出使用整本布局');
       const snapshot=await bridge.current(module_id,expected_revision),doc=object(snapshot.document);
-      const files=list(snapshot.files).map(object).map(f=>({id:text(f.id),mime:text(f.mime)}));
-      const skills=list(object(snapshot.catalog).skills).map(object).map(s=>({code:text(s.code),name:text(s.name)}));
       const path='/modules/'+identifier(module_id);
-      const render=format==='pdf'?(await import('./export-pdf.js')).renderPdf:undefined;
-      const blob=await buildExport(doc,files,skills,format,layout,async id=>{
-        const response=await bridge.raw('GET',path+'/files/'+identifier(id));
-        if(!response.ok)throw Error('无法读取模组附件 '+id);
-        return new Uint8Array(await response.arrayBuffer());
-      },render,exportName(text(doc.title),new Date()));
+      let blob:Blob;
+      if(format==='pdf'){
+        const response=await bridge.raw('POST',path+'/pdf',{params:{layout},headers:{'If-Match':'"'+expected_revision+'"'}});
+        if(!response.ok)throw Error((await response.json()).message || '无法生成 PDF');
+        blob=await response.blob();
+      }else{
+        const files=list(snapshot.files).map(object).map(f=>({id:text(f.id),mime:text(f.mime)}));
+        const skills=list(object(snapshot.catalog).skills).map(object).map(s=>({code:text(s.code),name:text(s.name)}));
+        blob=await buildExport(doc,files,skills,format,layout,async id=>{
+          const response=await bridge.raw('GET',path+'/files/'+identifier(id));
+          if(!response.ok)throw Error('无法读取模组附件 '+id);
+          return new Uint8Array(await response.arrayBuffer());
+        },undefined,exportName(text(doc.title),new Date()));
+      }
       const file=object(await bridge.request('POST',path+'/exports',{params:{format,layout},content:new Uint8Array(await blob.arrayBuffer()),
         headers:{'Content-Type':blob.type,'If-Match':'"'+expected_revision+'"'}}));
       return toolResult({...file,module_id,revision:expected_revision,format,layout,bytes:blob.size,

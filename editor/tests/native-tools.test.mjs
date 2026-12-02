@@ -60,6 +60,11 @@ test('workspace files, image projections, ranged reads and manuscript downloads 
   assert.equal(part.status,206)
   assert.deepEqual(Buffer.from(await part.arrayBuffer()),pixel.subarray(0,8))
   for(const format of ['markdown','pdf']){
+    if(format==='pdf'){
+      await assert.rejects(call('editor_export_manuscript',{module_id,expected_revision:pdf.revision,format}),/下载字体/)
+      assert.equal((await (await get('/api/pdf-fonts')).json()).ready,false)
+      assert.equal((await (await get('/api/pdf-fonts',{method:'POST'})).json()).ready,true)
+    }
     const receipt=await call('editor_export_manuscript',{module_id,expected_revision:pdf.revision,format})
     const response=await get(receipt.download_url)
     assert.equal(response.status,200)

@@ -14,8 +14,13 @@ const {default:App}=await import('../src/App');
 let hit:Element|null=null;document.elementFromPoint=()=>hit!;
 
 async function workspace(run:(s:ReturnType<typeof state>)=>Promise<void>,supported=true,page:string|null='storyboard',fixture=storyboardFixture){
+ let pdfFontsReady=false;
  const s=state();s.doc=fixture();const original=globalThis.fetch;
  globalThis.fetch=async(url:any,init?:RequestInit)=>{const path=String(url);
+  if(path==='/solo-trpg-storyboard/api/pdf-fonts'){
+   if(init?.method==='POST')pdfFontsReady=true;
+   return Response.json({ready:pdfFontsReady,missingBytes:pdfFontsReady?0:56600000,directory:'/fonts'});
+  }
   if(path==='/solo-trpg-storyboard/api/catalog')return Response.json(catalog);
   if(path==='/solo-trpg-storyboard/api/modules')return Response.json([{id:s.doc.id,title:s.doc.title,updated:0}]);
   if(path===`/solo-trpg-storyboard/api/modules/${s.doc.id}`){if(init?.method==='PUT'){s.attempts++;if(s.fail)return Response.json({message:'合成保存失败'},{status:503});if(new Headers(init.headers).get('If-Match')!==`"${s.rev}"`)return Response.json({message:'其他客户端修改'},{status:409});s.doc=parseDraft(String(init.body)) as typeof s.doc;s.rev++;s.writes++;return Response.json({revision:String(s.rev),issues:[]});}return new Response(stringifyDraft({document:s.doc,revision:String(s.rev),issues:[],files:[],capabilities:supported?['storyboard','storyboard_encounters','storyboard_truth']:[]}));}
@@ -1209,6 +1214,13 @@ test('先选导出格式，取消不生成文件，确认后直接写入所选�
   await click(aria('导出模组'));
   assert.equal((field('导出格式') as HTMLSelectElement).value,'pdf');
   assert.equal((field('PDF 范围') as HTMLSelectElement).value,'whole');
+  assert.match(q('dialog').textContent!,/56.6 MB/);
+  assert.equal(choices.length,0);
+  await input(field('导出格式'),'markdown');
+  assert.ok(button('导出'));
+  await input(field('导出格式'),'pdf');
+  await click(button('下载字体'));
+  await tick();
   await click(button('导出'));
   await input(field('PDF 范围'),'phases');
   await click(button('导出'));

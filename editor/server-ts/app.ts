@@ -1,3 +1,6 @@
+import {readFile} from 'node:fs/promises';
+import type {PdfFontCache} from './pdf-font-cache.js';
+import {buildExport} from '../src/export-bundle.js';
 import {createReadStream,statSync} from 'node:fs';
 import {Readable} from 'node:stream';
 import {saveExport} from './export-files.js';
@@ -7,7 +10,7 @@ import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { dirname,basename } from 'node:path';
 import { encode,decode,type JsonValue } from '../../packages/contracts/codec.js';
-import { object,text,type JsonObject } from '../../packages/contracts/json-data.js';
+import { list,object,text,type JsonObject } from '../../packages/contracts/json-data.js';
 import { isObject } from '../../packages/contracts/contracts.js';
 import { Invalid } from './document.js';
 import { metadata,documentMetadata } from './catalog.js';
@@ -27,12 +30,13 @@ async function body(request:Request):Promise<JsonValue> {
   try {return decode(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts)));} catch {throw new Invalid('/','JSON 无法解析');}
 }
 function unquote(value:string):string {return value.replace(/(?:%[0-9a-fA-F]{2})+/g,segment => new TextDecoder().decode(Uint8Array.from(segment.match(/%../g)!,x => Number.parseInt(x.slice(1),16))));}
-export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:number;shutdown?:AbortSignal} = {}) {
+export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:number;shutdown?:AbortSignal;fonts?:PdfFontCache} = {}) {
   const app = new Hono();
   const files = new ManagedFiles(store,modulesRoot,options.maxUpload);
   app.onError((error) => {if (error instanceof HTTPException) return error.getResponse(); if (error instanceof Invalid) return json({message:error.message,path:error.path},error.status); throw error;});
   const methods:Array<[RegExp,string[]]> = [
     [/^\/api\/(health|catalog|module-changes)$/,['GET']], [/^\/api\/mechanisms\/[^/]+$/,['GET']],
+    [/^\/api\/pdf-fonts$/,['GET','POST']], [/^\/api\/modules\/[^/]+\/pdf$/,['POST']],
     [/^\/api\/modules$/,['GET','POST']], [/^\/api\/modules\/[^/]+$/,['GET','PUT']],
     [/^\/api\/modules\/[^/]+\/exports$/,['POST']], [/^\/api\/modules\/[^/]+\/exports\/[^/]+$/,['GET']],
     [/^\/api\/modules\/[^/]+\/(?:files|images)$/,['POST']], [/^\/api\/modules\/[^/]+\/files\/[^/]+(?:\/page)?$/,['GET']],
@@ -46,6 +50,24 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
   });
   app.get('/api/health',() => json({app:'module-editor',schema_version:1,rule_id:'rule-coc7',capabilities:CAPABILITIES,max_upload_bytes:files.maxUpload}));
   const moduleChanged=registerModuleChanges(app,store,options.shutdown);
+  if(options.fonts){
+    const fonts=options.fonts;
+    app.get('/api/pdf-fonts',async()=>json(await fonts.status()));
+    app.post('/api/pdf-fonts',async()=>json(await fonts.install()));
+    app.post('/api/modules/:mid/pdf',async c=>{
+      const mid=c.req.param('mid'),layout=c.req.query('layout');
+      if(layout!=='whole'&&layout!=='phases')throw new Invalid('/layout','请选择 PDF 范围');
+      const doc=store.load(mid),expected=revision(doc);
+      if(c.req.header('if-match')!=='"'+expected+'"')throw new Invalid('/revision','模组已更新，请刷新后重新导出',409);
+      const paths=await fonts.requireFonts();
+      const {pdfRenderer}=await import('./export-pdf.js');
+      const assets=store.fileSummaries(mid).map(f=>({id:text(f.id),mime:text(f.mime)}));
+      const skills=list(documentMetadata(doc).skills).map(object).map(s=>({code:text(s.code),name:text(s.name)}));
+      const blob=await buildExport(doc,assets,skills,'pdf',layout,id=>readFile(files.file(mid,id).path),pdfRenderer(paths));
+      if(revision(store.load(mid))!==expected)throw new Invalid('/revision','模组已更新，请刷新后重新导出',409);
+      return new Response(blob);
+    });
+  }
   app.get('/api/catalog',c => {const mid = c.req.query('module_id'); return json(mid ? documentMetadata(store.load(mid)) : metadata());});
   app.get('/api/mechanisms/:code',c => {const result = mechanismSource(c.req.param('code')); if (!result) throw new Invalid('/code','通用机制不存在',404); return json(result);});
   app.get('/api/modules',() => json(store.listing()));

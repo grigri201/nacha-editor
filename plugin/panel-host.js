@@ -2,12 +2,13 @@ import {open} from 'node:fs/promises'
 import {Readable} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
 
-const types = {html:'text/html; charset=utf-8', js:'text/javascript', css:'text/css', woff2:'font/woff2'}
+const types = {html:'text/html; charset=utf-8', js:'text/javascript', css:'text/css', woff2:'font/woff2', avif:'image/avif'}
 const dist = new URL('./dist/', import.meta.url)
 
 // The packaged panel and its assets are delivered through the authenticated DSH host.
 export async function servePanel(path, req, res) {
-  if (path !== 'panel.html' && !/^assets\/[\w.-]+\.(js|css|woff2)$/.test(path)) return false
+  const whale = /^assets\/blue-whale-[a-f0-9]{10}\/[\w-]+\.avif$/.test(path)
+  if (!whale && path !== 'panel.html' && !/^assets\/[\w.-]+\.(js|css|woff2)$/.test(path)) return false
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.writeHead(405, {Allow:'GET, HEAD'}).end()
     return true
@@ -17,7 +18,7 @@ export async function servePanel(path, req, res) {
     return true
   }
   let file
-  try {file = await open(new URL(path, dist))}
+  try {file = await open(new URL(path, whale ? import.meta.url : dist))}
   catch (error) {
     if (error.code !== 'ENOENT') throw error
     res.writeHead(404).end('找不到 DSH 编辑器资源，请重新构建插件')

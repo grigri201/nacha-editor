@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {truthEntries} from '../shared/truth';
 import {api,editorResource} from './api';
 import type {Document} from './model';
@@ -15,6 +15,24 @@ export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{
  const truths=useMemo(()=>truthEntries(d).filter(entry=>entry.isTruth).length,[d]);
  const [format,setFormat]=useState<ExportFormat>('pdf'),[pdfLayout,setPdfLayout]=useState<Layout>('whole');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
+ type Fonts={ready:boolean;directory:string;missingBytes:number};
+ const [fonts,setFonts]=useState<Fonts|null>(null);
+ const [checking,setChecking]=useState(true),[downloading,setDownloading]=useState(false);
+ const [check,setCheck]=useState(0);
+ useEffect(()=>{
+  if(format!=='pdf')return;
+  let active=true;
+  setChecking(true);setFonts(null);
+  api<Fonts>('/pdf-fonts').then(result=>{if(active)setFonts(result);})
+   .catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setChecking(false);});
+  return ()=>{active=false;};
+ },[format,check]);
+ async function downloadFonts(){
+  setDownloading(true);setError('');
+  try{setFonts(await api<Fonts>('/pdf-fonts',{method:'POST'}));}
+  catch(e){setError(e instanceof Error?e.message:String(e));setCheck(n=>n+1);}
+  finally{setDownloading(false);}
+ }
  async function generate(){
   setBusy(true);setError('');setSaved('');
   let choosingFile=true;
@@ -30,13 +48,25 @@ export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{
     types:[{description:singlePdf?'PDF 文档':'ZIP 压缩包',accept:{[singlePdf?'application/pdf':'application/zip']:[extension]}}]});
    choosingFile=false;
    const snapshot=await prepare();
-   const {buildExport}=await import('./export-bundle');
-   const render=format==='pdf'?(await import('./export-pdf')).renderPdf:undefined;
-   const blob=await buildExport(snapshot.document,files,catalog.skills,format,layout,async fid=>{
-    const response=await fetch(editorResource('/api/modules/'+id+'/files/'+fid));
-    if(!response.ok)throw Error('无法读取附件：'+(files.find(f=>f.id===fid)?.name??fid));
-    return new Uint8Array(await response.arrayBuffer());
-   },render,base);
+   let blob:Blob;
+   if(format==='pdf'){
+    const response=await fetch(editorResource('/api/modules/'+id+'/pdf?layout='+layout),{
+     method:'POST',headers:{'If-Match':'"'+snapshot.revision+'"'},
+    });
+    if(!response.ok){
+     const failure=await response.json();
+     if(failure.path==='/pdf-fonts')setCheck(n=>n+1);
+     throw Error(failure.message||'无法生成 PDF');
+    }
+    blob=await response.blob();
+   }else{
+    const {buildExport}=await import('./export-bundle');
+    blob=await buildExport(snapshot.document,files,catalog.skills,format,layout,async fid=>{
+     const response=await fetch(editorResource('/api/modules/'+id+'/files/'+fid));
+     if(!response.ok)throw Error('无法读取附件：'+(files.find(f=>f.id===fid)?.name??fid));
+     return new Uint8Array(await response.arrayBuffer());
+    },undefined,base);
+   }
    const current=await api<{revision:string}>('/modules/'+id);
    if(current.revision!==snapshot.revision)throw Error('模组已更新，请刷新后重新导出。');
    const stream=await file.createWritable();
@@ -48,11 +78,16 @@ export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{
   }finally{setBusy(false);}
  }
  function reset(){setError('');setSaved('');}
- return <Modal title="导出模组" close={()=>{if(!busy)close();}}>
-  <Field label="导出格式"><Select disabled={busy} empty={false} value={format} onChange={v=>{setFormat(v as ExportFormat);reset();}} options={[['pdf','PDF'],['markdown','Markdown + assets（ZIP）']]}/></Field>
-  {format==='pdf'&&<Field label="PDF 范围"><Select disabled={busy} empty={false} value={pdfLayout} onChange={v=>{setPdfLayout(v as Layout);reset();}} options={[['whole','全模组导出'],['phases','按幕导出']]}/></Field>}
+ return <Modal title="导出模组" close={()=>{if(!busy&&!downloading)close();}}>
+  <Field label="导出格式"><Select disabled={busy||downloading} empty={false} value={format} onChange={v=>{setFormat(v as ExportFormat);reset();}} options={[['pdf','PDF'],['markdown','Markdown + assets（ZIP）']]}/></Field>
+  {format==='pdf'&&<Field label="PDF 范围"><Select disabled={busy||downloading} empty={false} value={pdfLayout} onChange={v=>{setPdfLayout(v as Layout);reset();}} options={[['whole','全模组导出'],['phases','按幕导出']]}/></Field>}
   {format==='markdown'&&truths>0&&<p className="hint">文末的「真相（守密人）」包含 {truths} 条真相。</p>}
-  <Button variant="primary" disabled={busy} onClick={()=>void generate()}>{busy?'正在导出…':'导出'}</Button>
+  {format==='pdf'&&!fonts?.ready ? <>
+   {fonts&&<p className="hint">PDF 导出需要下载约 {(fonts.missingBytes/1_000_000).toFixed(1)} MB 的中文字体。字体将保存到 <code>{fonts.directory}</code>，后续可离线导出。</p>}
+   {checking?<p role="status">正在检查 PDF 字体…</p>:fonts?
+    <Button variant="primary" disabled={downloading} onClick={()=>void downloadFonts()}>{downloading?'正在下载字体…':'下载字体'}</Button>:
+    <Button onClick={()=>{setError('');setCheck(n=>n+1);}}>重新检查字体</Button>}
+  </>:<Button variant="primary" disabled={busy} onClick={()=>void generate()}>{busy?'正在导出…':'导出'}</Button>}
   {error&&<p className="error" role="alert">{error}</p>}
   {saved&&<p role="status">已保存 {saved}</p>}
  </Modal>;

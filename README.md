@@ -26,10 +26,10 @@ Nacha 是 DeepSeek Harness Desktop（DSH）的 CoC7 模组编辑器。你可以�
 
 ### 已有插件安装包（`.tgz`）
 
-在 GitHub Releases 的 **Assets** 中选择 `dsh-solo-trpg-editor-0.1.2.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，完全退出 DSH Desktop，然后在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
+在 GitHub Releases 的 **Assets** 中选择 `dsh-solo-trpg-editor-0.1.3.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，完全退出 DSH Desktop，然后在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
 
 ```sh
-"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/dsh-solo-trpg-editor-0.1.2.tgz"
+"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/dsh-solo-trpg-editor-0.1.3.tgz"
 ```
 
 ### 从源码安装
@@ -50,6 +50,8 @@ npm run install:dsh
 ### 第一次写模组
 
 在「模组目录」点「创建模组」，填写名称和首个地点。进入故事板后，从「角色」添加一名证人，在角色的「新增对话」写下第一句证词。也可以在故事板聊天里问「这一幕有哪些角色，分别在什么时候出现？」来核对安排。
+
+首次在故事板选择 PDF 导出时，点击 **下载字体**。Nacha 会从 unpkg 下载约 56.6 MB 的中文字体，校验后保存到 `~/.dsh/nacha/fonts/`。之后故事板和聊天均可离线使用这些字体。下载中断后再次点击即可补齐缺失的文件。Markdown 导出可直接使用。
 
 草稿数据库默认位于 `~/.dsh/nacha/editor.sqlite3`，模组资料默认在 `~/.dsh/nacha/modules/`。已有 `~/.dsh/nacha/config.json` 的安装使用其中 `database` 和 `modules` 指定的位置。
 

@@ -82,8 +82,8 @@ test('chat pets follow the DSH session and keep a completed run unread until ins
     assert.equal(Boolean(get('.trpg-quill-ink')), pet === 'quill' && state === 'writing')
     assert.equal(Boolean(get('.trpg-quill-alert')), pet === 'quill' && state === 'attention')
     if (pet === 'blue-whale' && state === 'writing') {
-      assert.ok(get('.trpg-whale img').getAttribute('src').endsWith('/'+state+'.webp'))
-      assert.ok(get('.trpg-whale source').srcset.endsWith(state+'-still.webp'))
+      assert.ok(get('.trpg-whale img').getAttribute('src').endsWith('/'+state+'.avif'))
+      assert.ok(get('.trpg-whale source').srcset.endsWith(state+'-still.avif'))
     } else if (pet === 'blue-whale') {
       const sprite = get('.trpg-whale-cels')
       assert.equal(sprite.dataset.clip, state)
@@ -221,7 +221,7 @@ test('the chat pet keeps writing while the selected session has running subagent
   // A child can already be running when its parent's catalog projection arrives.
   await change(() => {host.catalog = {...host.catalog, projectionsBySession:{alpha:children}}})
   assert.equal(state(),'writing')
-  assert.ok(get('.trpg-whale img').src.endsWith('/writing.webp'))
+  assert.ok(get('.trpg-whale img').src.endsWith('/writing.avif'))
   await toggle()
   await select('beta')
   assert.equal(state(),'idle')

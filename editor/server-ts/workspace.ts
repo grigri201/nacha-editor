@@ -1,3 +1,4 @@
+import {PdfFontCache} from './pdf-font-cache.js';
 import {existsSync,readFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {isAbsolute,join} from 'node:path';
@@ -18,12 +19,12 @@ function paths():Paths {
   if (!existsSync(saved.database) || !existsSync(saved.modules)) throw Error('Nacha 配置指向的现有数据库或资料目录不存在');
   return {database:saved.database,modules:saved.modules};
 }
-export function openWorkspace() { return createWorkspace(paths()); }
-export function createWorkspace(config:Paths) {
+export function openWorkspace() { return createWorkspace(paths(),new PdfFontCache(join(homedir(),'.dsh','nacha','fonts'))); }
+export function createWorkspace(config:Paths,fonts:PdfFontCache) {
   const store=openEditorStore(config.database);
   const stop=new AbortController();
   try {
-    const app=createApp(store,config.modules,{shutdown:stop.signal});
+    const app=createApp(store,config.modules,{shutdown:stop.signal,fonts});
     const dispatch:typeof fetch=async (input,init)=>app.fetch(new Request(input,init));
     const bridge=new EditorBridge('http://nacha.internal',dispatch);
     const tools=editingTools(bridge);

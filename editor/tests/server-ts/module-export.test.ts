@@ -167,7 +167,9 @@ test('Markdown 包在文末单列真相，普通正文、共享引用和附件�
 
 test('正式 PDF 将行动、检定和首个结果同页排版，每项结果完整换页',async()=>{
   const {pdfPaginationFixture}=await import('../fixtures/module-export.js');
-  const {renderPdf}=await import('../../server-ts/export-pdf.js');
+  const {pdfRenderer}=await import('../../server-ts/export-pdf.js');
+  const {fixtureFontPaths}=await import('../fixtures/pdf-fonts.js');
+  const renderPdf=pdfRenderer(fixtureFontPaths);
   const {extractPdf}=await import('../../server-ts/pdf.js');
   const doc=pdfPaginationFixture();
   const blob=await buildExport(doc,[],[],'pdf','whole',async()=>{throw Error('unexpected image');},renderPdf);

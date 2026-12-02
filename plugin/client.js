@@ -36,14 +36,14 @@ window.__ModuleLoader__.load({
     const inkStroke = 'M6 35 C8 35 11 28.5 12 30 S8.6 36.4 10.6 35.5 S16.8 29.5 16.6 32 S14.4 36.2 16.6 35.2 S19.8 32.8 21 33.4'
     // The nib follows this shallow arc backwards, with the same endpoints as the ink stroke.
     const returnArc = 'M6 35 Q13.5 31.5 21 33.4'
-    const whaleAssets = '/plugins/dsh-solo-trpg-editor/assets/blue-whale-f05738250c/'
-    // Durations in milliseconds from the approved 32-cel WebPs, in reading order on each 8×4 sheet.
+    const whaleAssets = '/solo-trpg-storyboard/assets/blue-whale-0d16865d99/'
+    // Durations in milliseconds from the original 32-cel animations, in reading order on each 8×4 sheet.
     const whaleClips = {
-      idle:{sheet:'idle-sheet-7407e174ba.webp', frames:[
+      idle:{sheet:'idle-sheet-e0f45bd1a0.avif', frames:[
         750,95,95,95,95,95,95,95, 95,95,95,95,95,95,95,180,
         440,290,95,95,95,95,95,200, 95,95,190,95,95,95,95,420,
       ]},
-      attention:{sheet:'attention-sheet-5d4c6b38a2.webp', frames:[
+      attention:{sheet:'attention-sheet-1b5dbd1f61.avif', frames:[
         440,70,70,70,70,70,70,70, 70,70,70,155,70,70,70,70,
         70,70,70,175,70,70,70,70, 70,70,70,70,70,70,160,280,
       ]},
@@ -385,15 +385,15 @@ window.__ModuleLoader__.load({
       const [cycle, setCycle] = React.useState(() => ({id:0, pause:randomWhalePause()}))
       return h('span', {key:cycle.id, className:'trpg-whale trpg-whale-cels', 'aria-hidden':true, 'data-clip':state,
         style:{'--trpg-sheet':`url("${whaleAssets}${whaleClips[state].sheet}")`,
-          '--trpg-still':`url("${whaleAssets}${state}-still.webp")`, '--trpg-pause':cycle.pause + 'ms'},
+          '--trpg-still':`url("${whaleAssets}${state}-still.avif")`, '--trpg-pause':cycle.pause + 'ms'},
         onAnimationEnd:() => setCycle({id:cycle.id + 1, pause:randomWhalePause()})})
     }
     function BlueWhale({state}) {
       if (state !== 'writing') return h(IntermittentWhale, {key:state, state})
       const src = whaleAssets + state
       return h('picture', {className:'trpg-whale', 'aria-hidden':true},
-        h('source', {media:'(prefers-reduced-motion: reduce)', srcSet:src + '-still.webp'}),
-        h('img', {src:src + '.webp', alt:'', draggable:false}))
+        h('source', {media:'(prefers-reduced-motion: reduce)', srcSet:src + '-still.avif'}),
+        h('img', {src:src + '.avif', alt:'', draggable:false}))
     }
     function FloatingChat({state, inspect, pet, controls, t, children}) {
       const [collapsed, setCollapsed] = React.useState(true)

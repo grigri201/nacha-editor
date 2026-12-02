@@ -1,0 +1,32 @@
+[
+  {
+    "file": "NotoSansSC_400Regular.ttf",
+    "source": "https://unpkg.com/@expo-google-fonts/noto-sans-sc@0.4.4/400Regular/NotoSansSC_400Regular.ttf",
+    "bytes": 10559284,
+    "sha256": "d45f67f0a7c0ca3f256950777ce6a61cc7ce5f9696d02900cbbaac25f8aa7d16"
+  },
+  {
+    "file": "NotoSansSC_700Bold.ttf",
+    "source": "https://unpkg.com/@expo-google-fonts/noto-sans-sc@0.4.4/700Bold/NotoSansSC_700Bold.ttf",
+    "bytes": 10549020,
+    "sha256": "9a38ae0ab28cd5a256f9ea8e00dedc688aac17f7915fcb000572990afa956b96"
+  },
+  {
+    "file": "NotoSerifSC_400Regular.ttf",
+    "source": "https://unpkg.com/@expo-google-fonts/noto-serif-sc@0.4.4/400Regular/NotoSerifSC_400Regular.ttf",
+    "bytes": 14807636,
+    "sha256": "c358a69de3df5f423a8946a7b03e3126fb6ba116f1130a463455b4e39e1f0742"
+  },
+  {
+    "file": "NotoSerifSC_700Bold.ttf",
+    "source": "https://unpkg.com/@expo-google-fonts/noto-serif-sc@0.4.4/700Bold/NotoSerifSC_700Bold.ttf",
+    "bytes": 14806580,
+    "sha256": "9c6a2ba736e4b499c84f65ce366bd3625c0401885fd3e585ace50fb738b96ff6"
+  },
+  {
+    "file": "MaShanZheng_400Regular.ttf",
+    "source": "https://unpkg.com/@expo-google-fonts/ma-shan-zheng@0.4.3/400Regular/MaShanZheng_400Regular.ttf",
+    "bytes": 5857936,
+    "sha256": "016752d5574878419a95d6e89304613a7bf8b44199ec0f25308d999dfd75c7de"
+  }
+]

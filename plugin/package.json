@@ -1,6 +1,6 @@
 {
   "name": "dsh-solo-trpg-editor",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Nacha · DSH 跑团模组故事板",
@@ -9,7 +9,7 @@
     "./client": "./client.js",
     "./preset": "./preset.js",
     "./instructions": "./instructions.js",
-    "./assets/*.webp": "./assets/*.webp",
+    "./assets/*.avif": "./assets/*.avif",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./assets/nacha-icon.png",
     "./assets/*.png": "./assets/*.png"
@@ -44,9 +44,6 @@
     }
   },
   "dependencies": {
-    "@expo-google-fonts/ma-shan-zheng": "^0.4.3",
-    "@expo-google-fonts/noto-sans-sc": "^0.4.4",
-    "@expo-google-fonts/noto-serif-sc": "^0.4.4",
     "@hono/node-server": "^2.1.7",
     "@napi-rs/canvas": "^1.1.1",
     "fflate": "^0.8.3",
