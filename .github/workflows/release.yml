@@ -1,0 +1,46 @@
+name: Release Nacha
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.created
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check release version
+        run: |
+          version=$(node -p "require('./plugin/package.json').version")
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match plugin version $version"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run pack:dsh
+      - name: Publish plugin package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="artifacts/nacha-${GITHUB_REF_NAME}.tgz"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null; then
+            gh release upload "$GITHUB_REF_NAME" "$asset" --clobber
+          else
+            notes=(--generate-notes)
+            if [[ -f "docs/releases/$GITHUB_REF_NAME.md" ]]; then
+              notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
+            fi
+            gh release create "$GITHUB_REF_NAME" "$asset" --verify-tag \
+              --title "Nacha ${GITHUB_REF_NAME#v}" "${notes[@]}"
+          fi

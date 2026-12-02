@@ -1,4 +1,4 @@
-import {copyFileSync,existsSync,mkdirSync,readFileSync} from 'node:fs'
+import {copyFileSync,existsSync,mkdirSync,readFileSync,renameSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {basename,join,resolve} from 'node:path'
 import {spawnSync} from 'node:child_process'
@@ -11,7 +11,8 @@ function run(command,args,pipe=false) {
   return result.stdout
 }
 const packed=JSON.parse(run(process.execPath,[process.env.npm_execpath,'pack','./plugin','--json','--pack-destination',output],true))
-const archive=join(output,packed[0].filename)
+const archive=join(output,`nacha-v${packed[0].version}.tgz`)
+renameSync(join(output,packed[0].filename),archive)
 console.log(archive)
 if(process.argv.includes('--install')) {
   const bundled='/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh'

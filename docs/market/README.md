@@ -4,8 +4,8 @@ Nacha 使用 GitHub Release 分发预构建插件包。DSH Market 从 `awesome-d
 
 ## 发布安装包
 
-1. 在 Nacha 仓库根目录运行 `npm ci` 和 `npm run pack:dsh`。产物为 `artifacts/dsh-solo-trpg-editor-0.1.3.tgz`。记录 `shasum -a 256 artifacts/dsh-solo-trpg-editor-0.1.3.tgz` 的输出。
-2. 将本次发布的提交推到 GitHub。在 Nacha 的 Releases 页面选择该提交创建标签 `v0.1.3`，标题填 `Nacha 0.1.3`，正文使用下面的发行说明，把上一步生成的安装包作为附件上传并发布。[发行说明](../releases/v0.1.3.md) · [创建 Release](https://github.com/grigri201/nacha-editor/releases/new)
+1. 确认 `plugin/package.json` 的版本与发布标签一致，在 `docs/releases/` 下准备与标签同名的发行说明。[v0.1.3 发行说明](../releases/v0.1.3.md)
+2. 推送发布提交及其版本标签（例如 `v0.1.3`）。GitHub Actions 运行 `npm run pack:dsh`，将 `nacha-v0.1.3.tgz` 上传至对应的 Release。[Nacha Releases](https://github.com/grigri201/nacha-editor/releases)
 3. 打开收录条目中 `tarball` 指向的地址，下载附件并比对 SHA-256。在现有 DSH Desktop 依照项目 README 安装，打开已有草稿，核对故事板、原生聊天工具及配置的数据目录。[安装步骤](../../README.md#安装步骤)
 
 ## 提交收录 PR
