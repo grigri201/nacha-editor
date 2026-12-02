@@ -9,7 +9,39 @@ import {BoardChannel} from '../../plugin/channel.js'
 import {apply as registerPreset} from '../../plugin/preset.js'
 import {apply as installInstructions} from '../../plugin/instructions.js'
 import {dshWorkspace} from './fixtures/dsh-workspace.mjs'
+import {helpSuggestions} from '../src/help-suggestions.ts'
+import {storyboardFixture} from './fixtures/storyboard.ts'
 import App from '../src/App.tsx'
+
+test('help prompts follow the selected session, draft and focus without submitting the composer', async t => {
+  const {get,host,mount,toggle,change,select,frameMessage,window} = await dshWorkspace(t)
+  host.catalog.byId.alpha.blank = true
+  await mount()
+  await toggle()
+  const buttons = () => [...window.document.querySelectorAll('.trpg-suggestions button')]
+  const show = (draft, selected = '') => frameMessage({type:'page',page:draft ? 'storyboard' : 'home',
+    suggestions:helpSuggestions([],draft,{page:'storyboard',selected})})
+  const doc = storyboardFixture()
+  const actor = doc.entities.find(e => e.kind === 'actor')
+  await show(doc,actor.id)
+  assert.deepEqual(buttons().map(b => b.textContent),['现在我们应该做什么？'])
+  await act(async () => buttons()[0].click())
+  assert.match(get('textarea').value,/Nacha help/)
+  await change(() => {
+    const byId = {...host.catalog.byId,alpha:{...host.catalog.byId.alpha,blank:false}}
+    host.catalog = {...host.catalog,byId}
+  })
+  assert.ok(buttons().every(b => b.textContent.includes(actor.name)))
+  await show(doc)
+  assert.ok(buttons().some(b => b.textContent.includes('排练')))
+  await show({...doc,storyboard_cues:[]})
+  assert.ok(buttons().some(b => b.textContent.includes('先做什么')))
+  await select('beta')
+  assert.equal(get('textarea').value,'')
+  await show(undefined)
+  assert.ok(buttons().some(b => b.textContent.includes('原稿')))
+  assert.ok(buttons().every(b => !b.textContent.includes(actor.name)))
+})
 
 test('the storyboard preset keeps the standard composition and appends instructions in its own scope', async () => {
   const plugins = [

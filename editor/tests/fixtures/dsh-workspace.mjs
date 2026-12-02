@@ -83,8 +83,16 @@ export async function dshWorkspace(test, ids = ['alpha','beta','shared']) {
   function Composer() {
     const id = React.useContext(scope)
     assert.ok(held.has(id))
-    return h('textarea',{key:id, 'data-session':id, defaultValue:drafts.get(id) ?? '',
-      onInput:event => drafts.set(id,event.currentTarget.value)})
+    const field = React.useRef(null)
+    const dock = registrations.get('conversation.input.dock')
+    return h(React.Fragment,null,h(dock.component,{t, session:{openState:'open'}, input:{phase:'plain'},
+      useComposerBlock:select => select(undefined), focusInput:() => field.current.focus(),
+      inputActions:{captureInsertion:() => field.current.selectionStart, insertText:(text,offset) => {
+        field.current.setRangeText(text,offset,offset,'end')
+        drafts.set(id,field.current.value)
+        return true
+      }}}),h('textarea',{key:id, ref:field, 'data-session':id, defaultValue:drafts.get(id) ?? '',
+      onInput:event => drafts.set(id,event.currentTarget.value)}))
   }
   const props = {
     ...main.entry.inject(), t, useSessions:hook(() => host.catalog), useWorkspaces:hook(() => host.workspaces), useSessionStatus:hook(() => statuses),

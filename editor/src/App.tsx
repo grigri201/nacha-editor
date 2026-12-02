@@ -5,6 +5,7 @@ import {Context,type UI} from './context';
 import {api,ApiError,readModule,type ModuleSnapshot} from './api';
 import {watchModuleChanges} from './module-changes';
 import {frameParent} from './dsh-frame';
+import {helpSuggestions} from './help-suggestions';
 import {useDshWindow} from './dsh-window';
 import type {BoardControls} from '../shared/panel-commands';
 import {EditorHistory, editorURL, initialUI, readRoute} from './navigation';
@@ -33,11 +34,13 @@ export default function App(){
  const [encountersSupported,setEncountersSupported]=useState(false);
  const [storyboardSupported,setStoryboardSupported]=useState(false);
  const [waitingForInput,setWaitingForInput]=useState<string|null>(null);
- const panelPage = catalog && !busy ? (d ? (storyboardSupported ? 'storyboard' : null) : 'home') : null;
+ const panelPage = loaded && catalog && !busy ? (d ? (storyboardSupported ? 'storyboard' : null) : 'home') : null;
  useEffect(()=>{
   const parent=frameParent();
-  if(parent) window.parent.postMessage({channel:'solo-trpg-storyboard',type:'page',page:panelPage,theme,pet},parent);
- },[panelPage,theme,pet]);
+  if (!parent) return;
+  const suggestions = panelPage ? helpSuggestions(modules,d,ui) : [];
+  window.parent.postMessage({channel:'solo-trpg-storyboard',type:'page',page:panelPage,theme,pet,suggestions},parent);
+ },[panelPage,theme,pet,modules,d,ui]);
  const storyboardSessions=useRef(new Map<string,StoryboardSession>());
  const boardControls=useRef<BoardControls|null>(null);
  const savedBase=useRef<Document|undefined>(undefined);const conflict=useRef(false);

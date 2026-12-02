@@ -8,19 +8,30 @@ window.__ModuleLoader__.load({
     const panelOrigin = window.location.protocol === 'dsh-app:' ? 'dsh-app://app' : window.location.origin
     const base = '/solo-trpg-storyboard/'
     const tag = 'solo-trpg-storyboard'
-    const EditorPage = React.createContext(null)
-    const suggestionsByPage = {home:['module'], storyboard:['character', 'location']}
+    const HelpSuggestions = React.createContext(null)
     const dictionaries = {
       zh: {title:'Nacha', sidebarLabel:'模组编辑器', chat:'DSH 会话', collapse:'收起 DSH 会话', expand:'展开 DSH 会话', retry:'重新连接', select:'选择会话', create:'新建会话', creating:'正在新建…', newSession:'新会话', untitled:'未命名', loading:'正在载入会话…', createFailed:'新建会话失败', openFailed:'打开会话失败', disconnected:'故事板工具连接中断。', occupied:'此会话的故事板已在另一个窗口打开。请选择其他会话，或关闭那里的故事板后重新连接。',
         idle:'会话空闲', writing:'正在书写', attention:'需要用户交互',
-        suggestions:'建议对话', module:'帮我创建一个模组', modulePrompt:'帮我创建一个模组，模组内容是：',
-        character:'创建一个新角色', characterPrompt:'帮我创建一个新角色，角色设定是：',
-        location:'创建一个新地点', locationPrompt:'帮我创建一个新地点，地点描述是：'},
+        suggestions:'Nacha 帮助', nextStep:'现在我们应该做什么？', nextStepPrompt:'Nacha help：请根据当前草稿和我所在的位置，建议一个现在可以做的下一步。', current:'当前内容',
+        resumeDraft:'《…》接下来写什么？', planOpening:'怎样把点子写成开场？', useSource:'手头有原稿，从哪里开始整理？',
+        planFirstPhase:'《…》的第一幕怎么安排？', firstClue:'「…」可以从哪条线索入手？', traceClues:'「…」的线索会引向哪里？',
+        firstAction:'调查员在「…」能先做什么？', rehearse:'「…」的行动和对白该怎样排练？',
+        actorAction:'…此刻在做什么？', actorDialogue:'调查员可以向…打听什么？',
+        sceneArrival:'抵达「…」时能看到什么？', sceneClue:'在「…」可以怎样发现线索？',
+        objectAction:'调查员可以怎样使用「…」？', objectClue:'检查「…」能发现什么？',
+        findClue:'「…」可以怎样获得？', followClue:'获得「…」后能追查什么？',
+        passage:'这条通道的通行条件是什么？', passageOutcome:'怎样安排通行失败的后果？'},
       en: {title:'Nacha', sidebarLabel:'Module Editor', chat:'DSH chat', collapse:'Collapse DSH chat', expand:'Expand DSH chat', retry:'Reconnect', select:'Select a session', create:'New session', creating:'Creating…', newSession:'New Session', untitled:'Untitled', loading:'Loading sessions…', createFailed:'Could not create session', openFailed:'Could not open session', disconnected:'Storyboard tools disconnected.', occupied:'This session’s storyboard is open in another window. Choose another session or close the storyboard there and reconnect.',
         idle:'Session idle', writing:'Writing', attention:'Needs your attention',
-        suggestions:'Suggested prompts', module:'Help me create a module', modulePrompt:'Help me create a module about ',
-        character:'Create a new character', characterPrompt:'Help me create a new character with the following details: ',
-        location:'Create a new location', locationPrompt:'Help me create a new location with the following description: '},
+        suggestions:'Nacha help', nextStep:'What should we do now?', nextStepPrompt:'Nacha help: looking at my draft and current view, suggest one thing I can work on next.', current:'the current selection',
+        resumeDraft:'What comes next in “…”?', planOpening:'How can I turn my idea into an opening?', useSource:'How should I start with existing material?',
+        planFirstPhase:'How should I structure the first act of “…”?', firstClue:'What could be the first clue in “…”?', traceClues:'Where do the clues in “…” lead?',
+        firstAction:'What can investigators do first in “…”?', rehearse:'How can I rehearse the actions and dialogue in “…”?',
+        actorAction:'What is … doing right now?', actorDialogue:'What could investigators ask …?',
+        sceneArrival:'What do investigators see when they reach “…”?', sceneClue:'How might investigators find a clue at “…”?',
+        objectAction:'How can investigators use “…”?', objectClue:'What could inspecting “…” reveal?',
+        findClue:'How can investigators discover “…”?', followClue:'What can investigators follow up after finding “…”?',
+        passage:'What are the conditions for using this passage?', passageOutcome:'What could happen if passage is blocked?'},
     }
     const inkStroke = 'M6 35 C8 35 11 28.5 12 30 S8.6 36.4 10.6 35.5 S16.8 29.5 16.6 32 S14.4 36.2 16.6 35.2 S19.8 32.8 21 33.4'
     // The nib follows this shallow arc backwards, with the same endpoints as the ink stroke.
@@ -164,8 +175,8 @@ window.__ModuleLoader__.load({
         const receive = event => {
           if (event.origin !== panelOrigin || !frame.current || event.source !== frame.current.contentWindow || event.data?.channel !== tag) return
           if (event.data.type === 'page') {
-            page.current = Object.hasOwn(suggestionsByPage, event.data.page) ? event.data.page : null
-            onPageChange(page.current)
+            page.current = ['home','storyboard'].includes(event.data.page) ? event.data.page : null
+            onPageChange({page:page.current, suggestions:event.data.suggestions ?? []})
             onThemeChange(event.data.theme === 'dsh' ? 'dsh' : 'coc')
             onPetChange(event.data.pet === 'quill' ? 'quill' : 'blue-whale')
           }
@@ -193,6 +204,7 @@ window.__ModuleLoader__.load({
           events.onerror = () => {
             if (signal.aborted) return
             key = undefined
+            onOwnerChange(null)
             pending.clear()
             setError('disconnected')
           }
@@ -230,17 +242,21 @@ window.__ModuleLoader__.load({
     }
     const Chat = ({renderSlot}) => renderSlot('conversation.session', {view:'chat'})
     function SuggestedPrompts({inputActions, input, session, useComposerBlock, focusInput, t}) {
-      const page = React.useContext(EditorPage)
+      const suggestions = React.useContext(HelpSuggestions)
       const blocked = useComposerBlock(block => block !== undefined)
-      if (!page) return null
+      if (!suggestions?.length) return null
       const disabled = blocked || session.removed || session.openState !== 'open' || input.phase !== 'plain'
-      function insert(key) {
+      function insert(prompt) {
         const selection = inputActions.captureInsertion()
-        if (inputActions.insertText(t(key + 'Prompt'), selection)) focusInput()
+        if (inputActions.insertText(prompt, selection)) focusInput()
       }
       return h('div', {className:'trpg-suggestions', role:'group', 'aria-label':t('suggestions')},
-        suggestionsByPage[page].map(key => h('button', {key, type:'button', disabled, title:t(key + 'Prompt'),
-          onMouseDown:event => event.preventDefault(), onClick:() => insert(key)}, t(key))))
+        suggestions.map(({key,subject}) => {
+          const label = t(key).replace('…', () => subject || t('current'))
+          const prompt = key === 'nextStep' ? t('nextStepPrompt') : label
+          return h('button', {key, type:'button', disabled, title:prompt,
+            onMouseDown:event => event.preventDefault(), onClick:() => insert(prompt)}, label)
+        }))
     }
     function Quill({state}) {
       return h('svg', {className:'trpg-quill', viewBox:'0 0 44 44', 'aria-hidden':true, focusable:false},
@@ -474,7 +490,9 @@ window.__ModuleLoader__.load({
       const session = useStoryboardSession(catalog, props)
       const [state, inspect] = useQuillStatus(session.id, catalog, useSessionStatus)
       const [owner, setOwner] = React.useState(null)
-      const [page, setPage] = React.useState(null)
+      const [view, setView] = React.useState(null)
+      const page = view?.page
+      const suggestions = catalog.byId[session.id]?.blank ? [{key:'nextStep'}] : page ? view.suggestions : []
       const [theme, setTheme] = React.useState('coc')
       const [pet, setPet] = React.useState(() => {
         try {return window.localStorage.getItem(panel + '.pet') === 'quill' ? 'quill' : 'blue-whale'}
@@ -489,10 +507,10 @@ window.__ModuleLoader__.load({
         h('button', {type:'button', disabled:!session.canCreate, onClick:session.create}, t(session.creating ? 'creating' : 'create')))
       return h('div', {className:'trpg-workspace', 'data-page':page, 'data-editor-theme':theme, style:{'--trpg-footer-height':footerHeight+'px'}}, h('style', null, css),
         h(Board, {sessionId:session.id ?? (session.ready ? null : undefined), onOwnerChange:setOwner,
-          onPageChange:setPage, onThemeChange:setTheme, onPetChange:setPet, onFooterHeight:setFooterHeight, t}),
+          onPageChange:setView, onThemeChange:setTheme, onPetChange:setPet, onFooterHeight:setFooterHeight, t}),
         h(FloatingChat, {state, inspect, pet, controls, t},
           session.error && h('div', {className:'trpg-note', role:'alert'}, session.error),
-          session.reference && owner === session.id && h(EditorPage.Provider, {value:page},
+          session.reference && owner === session.id && h(HelpSuggestions.Provider, {value:suggestions},
             h(SessionProvider, {session:session.reference}, renderSlot(chatSlot, {})))))
     }
     return {
