@@ -26,10 +26,10 @@ Nacha 是 DeepSeek Harness Desktop（DSH）的 CoC7 模组编辑器。你可以�
 
 ### 已有插件安装包（`.tgz`）
 
-在 GitHub Releases 的 **Assets** 中选择 `dsh-solo-trpg-editor-0.1.1.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，完全退出 DSH Desktop，然后在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
+在 GitHub Releases 的 **Assets** 中选择 `dsh-solo-trpg-editor-0.1.2.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，完全退出 DSH Desktop，然后在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
 
 ```sh
-"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/dsh-solo-trpg-editor-0.1.1.tgz"
+"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/dsh-solo-trpg-editor-0.1.2.tgz"
 ```
 
 ### 从源码安装
@@ -53,4 +53,4 @@ npm run install:dsh
 
 草稿数据库默认位于 `~/.dsh/nacha/editor.sqlite3`，模组资料默认在 `~/.dsh/nacha/modules/`。已有 `~/.dsh/nacha/config.json` 的安装使用其中 `database` 和 `modules` 指定的位置。
 
-[MIT 许可证](LICENSE) · [第三方声明](docs/third-party.md)
+[更新日志](CHANGELOG.md) · [MIT 许可证](LICENSE) · [第三方声明](docs/third-party.md)
