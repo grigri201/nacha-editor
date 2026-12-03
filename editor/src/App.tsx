@@ -282,10 +282,11 @@ export default function App(){
  <div className="page" key={d.id+buffersVersion}>{storyboardSupported?<Storyboard moduleHeader={editorChrome} controls={boardControls}/>:<><header className="sb-masthead">{editorChrome}</header><div className="sb-unavailable" role="alert"><p>当前编辑器服务不支持故事板，请更新服务后刷新。</p></div></>}</div></main>
  {previewImages&&<ImagePreview close={()=>setPreviewImages(false)}/>}
  {truthOpen&&truthSupported&&<TruthPanel key={d.id} close={()=>setTruthOpen(false)}/>}
- {exporting&&<ModuleExport key={d.id} id={d.id} close={()=>setExporting(false)} prepare={async()=>{
-   if(buffers.current.size||!await queue.current.flush())throw Error('请先保存当前修改，再导出模组。');
+ {exporting&&<ModuleExport key={d.id} id={d.id} close={()=>setExporting(false)} prepare={async(purpose)=>{
+   const pending=Boolean(buffers.current.size)||!await queue.current.flush();
+   if(pending && purpose!=='preview')throw Error('请先保存当前修改，再导出模组。');
    if(!savedBase.current)throw Error('当前模组尚未保存');
-   return {revision:revision.current,document:copy(savedBase.current)};
+   return {revision:revision.current,document:copy(savedBase.current),useSavedRevision:pending};
  }}/> }
  {deleting&&<Modal title={deps.length?'仍有关联':'确认删除'} close={()=>setDeleting(undefined)}>{deps.length?<><p>请先解除或替换以下引用，再删除记录。关联内容会保留。</p><div className="dependency-list">{deps.map((r,i)=>{
  const row=r.collection==='settings'?undefined:d[r.collection].find(x=>x.id===r.id);

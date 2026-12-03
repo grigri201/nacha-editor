@@ -11,7 +11,7 @@ type SavePicker=(options:{
  startIn:'downloads';suggestedName:string;types:{description:string;accept:Record<string,string[]>}[];
 })=>Promise<FileSystemFileHandle>;
 
-export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{revision:string;document:Document}>;close:()=>void}){
+export function ModuleExport({id,prepare,close}:{id:string;prepare:(purpose?:'preview')=>Promise<{revision:string;document:Document;useSavedRevision?:boolean}>;close:()=>void}){
  const [tab,setTab]=useState<'export'|'preview'>('export');
  const {d,files,catalog,issues}=useEditor();
  const truths=useMemo(()=>truthEntries(d).filter(entry=>entry.isTruth).length,[d]);

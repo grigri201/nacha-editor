@@ -6,17 +6,22 @@ import {list,object,text,type JsonObject} from '../../packages/contracts/json-da
 import {Invalid} from './document.js';
 import type {ManagedFiles} from './files.js';
 import {previewEndings} from '../shared/preview-endings.js';
-import {compileModule} from './preview-compiler.js';
+import {compilePreviewDraft} from './preview-draft-recovery.js';
 import {revision,type Store} from './store.js';
 
 export function previewSnapshot(doc:JsonObject,store:Store,managed:ManagedFiles){
-  const version=revision(doc),result=compileModule(doc,version,store.validate);
-  if(!result.ready){
-    const issue=object(list(result.conflicts)[0]);
-    throw new Invalid(text(issue.path),text(issue.message));
+  const version=revision(doc),notes=new Set<string>();
+  const builtinCatalog=encode(catalog() as unknown as JsonObject,false);
+  const files=new Map<string,Uint8Array>(),keys=new Map<string,string>();
+  let compiled:ReturnType<typeof compilePreviewDraft>;
+  try{compiled=compilePreviewDraft(doc,version,store.validate,notes);}
+  catch(error){
+    notes.add('草稿编译：'+(error instanceof Error?error.message:String(error))+'。已切换基础试玩，仅保留公开开场与临时调查员。');
+    const header={title:typeof doc.title==='string'?doc.title:'未命名模组',opening:typeof doc.opening==='string'?doc.opening:'',revision:version};
+    return {basicMode:true,module:encode(header,false),catalog:builtinCatalog,notes:[...notes],adjustments:{},endings:{playable:0,skipped:[] as string[]},files,scenes:[]};
   }
-  const mid=text(doc.id),files=new Map<string,Uint8Array>(),keys=new Map<string,string>();
-  const assets=new Map(list(doc.assets).map(object).map(asset=>[asset.id,asset]));
+  const {doc:draft,result}=compiled,mid=text(doc.id);
+  const assets=new Map(list(draft.assets).map(object).map(asset=>[asset.id,asset]));
   function freeze(fid:string){
     const saved=keys.get(fid);
     if(saved)return saved;
@@ -27,17 +32,29 @@ export function previewSnapshot(doc:JsonObject,store:Store,managed:ManagedFiles)
     const key=randomBytes(32).toString('base64url');
     files.set(key,bytes);keys.set(fid,key);return key;
   }
+  function image(fid:unknown,label:string){
+    try{
+      if(typeof fid!=='string')throw new Invalid('/assets','缺少文件引用');
+      return freeze(fid);
+    }catch(error){
+      if(!(error instanceof Invalid) && (error as NodeJS.ErrnoException).code!=='ENOENT')throw error;
+      notes.add(label+'：'+(error as Error).message+'，本次略过此图片。');
+      return null;
+    }
+  }
   const serialized=encode(result.package!,false).replace(/\/api\/modules\/([a-f\d-]+)\/files\/([a-f\d-]+)/gi,(_,moduleId:string,fid:string)=>{
-    if(moduleId!==mid)throw new Invalid('/assets','正文引用了其他模组的附件');
-    return '/preview-files/'+freeze(fid);
+    if(moduleId!==mid){notes.add('正文中的跨模组附件已略过。');return '/preview-files/unavailable';}
+    return '/preview-files/'+(image(fid,'正文附件 '+fid)??'unavailable');
   });
-  const scenes=list(doc.entities).map(object).filter(row=>row.kind==='location'&&row.scene_image_asset).map(row=>({
-    key:text(row.key??'u_'+text(row.id).replaceAll('-','')),name:text(row.name),file:freeze(text(assets.get(row.scene_image_asset)?.file_id)),
-  }));
-  return {adjustments:object(result.adjustments),endings:previewEndings(list(doc.endings ?? []).map(object)),module:serialized,catalog:encode(doc.rule_catalog?object(doc.rule_catalog).catalog!:catalog() as unknown as JsonObject,false),files,scenes};
+  const scenes=list(draft.entities).map(object).filter(row=>row.kind==='location'&&row.scene_image_asset).flatMap(row=>{
+    const name=text(row.name),file=image(assets.get(row.scene_image_asset)?.file_id,'地点「'+name+'」');
+    return file?[{key:text(row.key??'u_'+text(row.id).replaceAll('-','')),name,file}]:[];
+  });
+  return {basicMode:false,notes:[...notes],adjustments:object(result.adjustments),endings:previewEndings(list(draft.endings??[]).map(object)),module:serialized,
+    catalog:draft.rule_catalog?encode(object(draft.rule_catalog).catalog!,false):builtinCatalog,files,scenes};
 }
 
-interface Listener {url:string;close():Promise<void>}
+interface Listener {url:string;notes?:string[];basicMode?:boolean;endingCount?:number;close():Promise<void>}
 interface Runtime {
   lanAddresses():string[];
   startPreview(snapshot:ReturnType<typeof previewSnapshot>,mid:string,port:number,address:string,secret:string):Promise<Listener>;
@@ -46,14 +63,14 @@ const runtimeUrl=new URL('./preview/runtime.mjs',import.meta.url);
 const loadRuntime=():Promise<Runtime>=>import(runtimeUrl.href);
 export class ModulePreviews {
   private secret=randomBytes(32).toString('hex');
-  private live=new Map<string,{listener:Listener;adjustments:JsonObject;endings:ReturnType<typeof previewEndings>}>();
+  private live=new Map<string,{listener:Listener;notes:string[];adjustments:JsonObject;endings:ReturnType<typeof previewEndings>}>();
   private busy=new Set<string>();
   private disposed=false;
   constructor(private runtime=loadRuntime){}
   async status(mid:string){
     const runtime=await this.runtime();
     const active=this.live.get(mid);
-    return {url:active?.listener.url??null,adjustments:active?.adjustments??null,endings:active?.endings??null,addresses:runtime.lanAddresses()};
+    return {url:active?.listener.url??null,notes:active?.notes??[],adjustments:active?.adjustments??null,endings:active?.endings??null,addresses:runtime.lanAddresses()};
   }
   async start(mid:string,port:number,address:string,snapshot:()=>ReturnType<typeof previewSnapshot>){
     if(this.disposed||this.live.has(mid)||this.busy.has(mid))throw new Invalid('/preview','预览正在运行或切换中',409);
@@ -64,8 +81,11 @@ export class ModulePreviews {
       const frozen=snapshot();
       const listener=await runtime.startPreview(frozen,mid,port,address,this.secret);
       if(this.disposed){await listener.close();throw new Error('工作区已关闭');}
-      this.live.set(mid,{listener,adjustments:frozen.adjustments,endings:frozen.endings});
-      return {url:listener.url,adjustments:frozen.adjustments,endings:frozen.endings,addresses:runtime.lanAddresses()};
+      const notes=[...frozen.notes,...(listener.notes??[])];
+      const adjustments=listener.basicMode?{}:frozen.adjustments;
+      const endings={skipped:listener.basicMode?[]:frozen.endings.skipped,playable:listener.endingCount??frozen.endings.playable};
+      this.live.set(mid,{listener,notes,adjustments,endings});
+      return {url:listener.url,notes,adjustments,endings,addresses:runtime.lanAddresses()};
     }catch(error){
       if(error instanceof Invalid)throw error;
       const reason=(error as NodeJS.ErrnoException).code==='EADDRINUSE'?'端口已占用，请选择其他端口':error instanceof Error?error.message:String(error);

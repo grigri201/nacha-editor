@@ -6,7 +6,7 @@ import {attrs,type Row,type Issue} from './model';
 import {api} from './api';
 import {Button,Field,Input,Select} from './controls';
 
-type Status={addresses:string[];url:string|null;adjustments:ReturnType<typeof adjustmentCounts>|null;endings:ReturnType<typeof previewEndings>|null};
+type Status={notes?:string[];addresses:string[];url:string|null;adjustments:ReturnType<typeof adjustmentCounts>|null;endings:ReturnType<typeof previewEndings>|null};
 function InviteCode({url}:{url:string}){
  const path=useMemo(()=>{
    const qr=qrcode(0,'M');qr.addData(url);qr.make();
@@ -16,7 +16,7 @@ function InviteCode({url}:{url:string}){
  },[url]);
  return <svg className="preview-qr" width="224" height="224" viewBox={'0 0 '+path.size+' '+path.size} role="img" aria-label="模组预览访问二维码" shapeRendering="crispEdges"><path d={path.cells} fill="currentColor"/></svg>;
 }
-export function ModulePreview({id,prepare,endings,issues,entities}:{id:string;issues:Issue[];entities:Row[];endings:Row[];prepare:()=>Promise<{revision:string}>}){
+export function ModulePreview({id,prepare,endings,issues,entities}:{id:string;issues:Issue[];entities:Row[];endings:Row[];prepare:(purpose:'preview')=>Promise<{revision:string;useSavedRevision?:boolean}>}){
  const [status,setStatus]=useState<Status>(),[address,setAddress]=useState(''),[port,setPort]=useState('17832');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
  const endpoint='/modules/'+encodeURIComponent(id)+'/preview';
@@ -32,15 +32,17 @@ export function ModulePreview({id,prepare,endings,issues,entities}:{id:string;is
  async function toggle(){
    setBusy(true);setError('');
    try{
-     const options=status?.url?{method:'DELETE'}:{
-       method:'POST',headers:{'If-Match':'"'+(await prepare()).revision+'"'},body:JSON.stringify({port:Number(port),address:selected})};
+     const snapshot=status?.url?null:await prepare('preview');
+     const options=snapshot?{method:'POST',headers:{'If-Match':'"'+snapshot.revision+'"'},body:JSON.stringify({
+       port:Number(port),address:selected,...(snapshot.useSavedRevision?{useSavedRevision:true}:{})
+     })}:{method:'DELETE'};
      setStatus(await api<Status>(endpoint,options));
    }catch(e){setError(e instanceof Error?e.message:String(e));setRefresh(n=>n+1);}
    finally{setBusy(false);}
  }
  const adjustments=status?.url?status.adjustments:adjustmentCounts(previewAdjustments(issues,entities,Object.keys(attrs)));
  const endingInfo=status?.url?status.endings:previewEndings(endings);
- const notes:string[]=[];
+ const notes:string[]=status?.url?[...status.notes??[]]:[];
  if(adjustments){
    const {placeholderActors,manualExits,unplaced,dependents}=adjustments;
    if(placeholderActors)notes.push(`${placeholderActors} 名角色尚有空白的基础属性，本次试玩临时按 50 计算。`);
@@ -65,7 +67,7 @@ export function ModulePreview({id,prepare,endings,issues,entities}:{id:string;is
    </figure>:<p className="hint">{status&&!status.addresses.length?'请先连接局域网。':'启动时使用当前草稿的快照，后续编辑将在下次启动时生效。'}</p>}
    <details className="section preview-compatibility">
      <summary>模组兼容调整</summary>
-     {notes.length?<ul>{notes.map(note=><li key={note}>{note}</li>)}</ul>:<p>本次试玩无需兼容调整。</p>}
+     {notes.length?<ul>{notes.map(note=><li key={note}>{note}</li>)}</ul>:<p>{status?.url?'本次试玩无需兼容调整。':'当前未发现需要调整的内容。启动时还会校验试玩快照。'}</p>}
    </details>
    <Button variant="primary" disabled={busy||!status||(!status.url&&(!selected||!Number.isInteger(Number(port))||Number(port)<1024||Number(port)>65535))} onClick={()=>void toggle()}>{busy?'处理中…':status?.url?'关闭服务':'启动'}</Button>
    {error&&<p role="alert" className="error">{error}</p>}

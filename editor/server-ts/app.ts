@@ -61,7 +61,9 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
     return json(await previews.start(mid,args.port,args.address,()=>{
       const doc=store.load(mid);
       if(c.req.header('if-match')!=='"'+revision(doc)+'"')throw new Invalid('/revision','草稿已更新，请重新启动预览',409);
-      return previewSnapshot(doc,store,files);
+      const snapshot=previewSnapshot(doc,store,files);
+      if(args.useSavedRevision===true)snapshot.notes.unshift('当前编辑尚未保存，本次使用最近一次保存的草稿。');
+      return snapshot;
     }));
   });
   app.get('/api/health',() => json({app:'module-editor',schema_version:1,rule_id:'rule-coc7',capabilities:CAPABILITIES,max_upload_bytes:files.maxUpload}));

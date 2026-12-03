@@ -4,7 +4,6 @@ import {openEditorStore} from '../../server-ts/local.js';
 import {ManagedFiles} from '../../server-ts/files.js';
 import {recordTemplate} from '../../server-ts/document-edits.js';
 import {list,object} from '../../../packages/contracts/json-data.js';
-import {Invalid} from '../../server-ts/document.js';
 import {revision} from '../../server-ts/store.js';
 import {previewSnapshot,ModulePreviews} from '../../server-ts/preview.js';
 import {publicationDocument} from '../fixtures/preview-publication.js';
@@ -42,7 +41,8 @@ test('preview omits unconfigured endings and preserves the draft and its diagnos
     assert.ok(store.validate(doc).issues.some(i=>i.path==='/endings/0/conditions'));
     const ready=recordTemplate('endings',{name:'探索完成',conditions:[{group:1,condition:{predicate:'always'}}],description_ref:body.id!,epilogue_ref:body.id!});
     doc.endings=[pending,ready];
-    assert.throws(freeze,(error:unknown)=>error instanceof Invalid && error.path==='/endings/1/priority' && error.message.includes('探索完成'));
+    assert.ok(freeze().notes.some(note=>note.includes('/endings/1/priority') && note.includes('探索完成')));
+    assert.equal(ready.priority,undefined);
     ready.priority=7;
     const snapshot=freeze(),endings=JSON.parse(snapshot.module).endings;
     assert.deepEqual(snapshot.endings,{skipped:['待编写'],playable:1});
@@ -82,11 +82,36 @@ test('disposing the workspace while the listener is starting closes it once',asy
   const previews=new ModulePreviews(async()=>({lanAddresses:()=>[],async startPreview(){
     started();await held;return {url:'fixture',async close(){closed++;}};
   }}));
-  const snapshot={adjustments:{manualExits:0,unplaced:0},endings:{playable:0,skipped:[]},module:'',catalog:'',files:new Map(),scenes:[]};
+  const snapshot={notes:[],basicMode:false,adjustments:{manualExits:0,unplaced:0},endings:{playable:0,skipped:[]},module:'',catalog:'',files:new Map(),scenes:[]};
   const start=previews.start('draft',17832,'fixture',()=>snapshot);
   await entered;
   await assert.rejects(previews.start('draft',17832,'fixture',()=>snapshot));
   previews.dispose();ready();
   await assert.rejects(start,/工作区已关闭/);
   assert.equal(closed,1);
+});
+
+test('missing start and invalid references are isolated from independent draft content',()=>{
+  const store=openEditorStore(':memory:');
+  try{
+    const {doc}=publicationDocument();delete object(doc.start).actor;
+    list(doc.actions).push(recordTemplate('actions',{name:'错误引用',subject:'00000000-0000-4000-8000-000000000001'}));
+    const before=revision(doc),snapshot=previewSnapshot(doc,store,new ManagedFiles(store,'.')),pkg=JSON.parse(snapshot.module);
+    assert.equal(revision(doc),before);
+    assert.ok(pkg.entities.some((entity:{key:string})=>entity.key===pkg.start.actor));
+    assert.deepEqual(pkg.actions.map((r:{key:string})=>r.key),['inspect']);
+    assert.ok(snapshot.notes.some(note=>note.includes('错误引用')));
+  }finally{store.close();}
+});
+
+test('a structurally unusable draft retains only its public opening in the basic game',()=>{
+  const store=openEditorStore(':memory:');
+  try{
+    const {doc}=publicationDocument();doc.rule_id='invalid';doc.opening='公开开场';
+    const snapshot=previewSnapshot(doc,store,new ManagedFiles(store,'.'));
+    assert.equal(snapshot.basicMode,true);
+    assert.ok(snapshot.notes.some(note=>note.includes('基础试玩')));
+    assert.equal(JSON.parse(snapshot.module).opening,doc.opening);
+    assert.ok(!snapshot.module.includes('作者真相'));
+  }finally{store.close();}
 });
