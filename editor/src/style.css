@@ -16,3 +16,8 @@
 .preview-endpoint{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,7rem);align-items:end;gap:.5rem}
 .preview-endpoint>.field{min-width:0;margin:0}
 .preview-endpoint>span{align-self:end;line-height:38px}
+.preview-invite{display:grid;justify-items:center;gap:12px;margin:24px 0;text-align:center}
+.preview-qr{display:block;width:min(224px,100%);height:auto;aspect-ratio:1;border:1px solid #a4b4aa;border-radius:8px;background:#e6eee8;color:#17251e}
+.preview-invite figcaption,.preview-compatibility :is(ul,p){font-size:13px;line-height:1.7;color:var(--muted)}
+.preview-compatibility ul{margin:0;padding:0 0 8px 1.5em}
+.preview-compatibility li+li{margin-top:4px}

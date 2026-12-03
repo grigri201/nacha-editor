@@ -1204,7 +1204,9 @@ test('导出面板通过快照版本启动预览，重新打开仍可查看二�
        assert.deepEqual(JSON.parse(String(init.body)),{port:17832,address:'192.0.2.1'});
        assert.equal(new Headers(init.headers).get('if-match'),'"'+s.rev+'"');live=true;
      }else if(init?.method==='DELETE')live=false;
-     return Response.json({url:live?url:null,addresses:['192.0.2.1'],endings:live?{skipped:['快照结局'],playable:0}:null});
+     return Response.json({url:live?url:null,addresses:['192.0.2.1'],
+       adjustments:live?{placeholderActors:1,manualExits:2,unplaced:3,dependents:1}:null,
+       endings:live?{skipped:['快照结局'],playable:0}:null});
    }
    return previous(resource,init);
  };
@@ -1215,7 +1217,15 @@ test('导出面板通过快照版本启动预览，重新打开仍可查看二�
  await click(button('启动'));
  assert.equal(q('dialog a').getAttribute('href'),url);assert.ok(aria('模组预览访问二维码'));
  await click(aria('关闭对话框'));await click(aria('导出模组'));await click(button('模组预览'));
- assert.match(q('dialog [role=status]').textContent!,/本次试玩已跳过 1 个尚未设置触发条件的结局：快照结局/);
+ const compatibility=q('dialog details') as HTMLDetailsElement;
+ assert.equal(compatibility.open,false);
+ assert.equal(q('dialog details summary').textContent,'模组兼容调整');
+ assert.equal(q('dialog figcaption').textContent,'同局域网下扫码打开，或打开预览地址');
+ await click(q('dialog details summary'));
+ assert.equal(compatibility.open,true);
+ assert.equal(compatibility.querySelectorAll('li').length,5);
+ assert.match(compatibility.textContent!,/3 个对象尚未放置/);
+ assert.match(compatibility.textContent!,/本次试玩已跳过 1 个尚未设置触发条件的结局：快照结局/);
  await click(button('关闭服务'));assert.equal(live,false);assert.ok(button('启动'));
  assert.equal(mount.querySelector('dialog svg[role="img"]'),null);
 }));
