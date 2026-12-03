@@ -1,4 +1,5 @@
 /** Deterministic authoring projection. Content is rewritten only through validated references. */
+import { endingLabel,lacksEndingConditions } from '../shared/preview-endings.js';
 import { compileEncounters } from './preview-encounter-compiler.js';
 import {informationPassages,publicLocationBody} from '../shared/truth.js';
 import { copy,compatibleDocument,Invalid } from './document.js';
@@ -7,7 +8,7 @@ import { authoringCatalog } from './catalog.js';
 import { digest } from '../../packages/contracts/codec.js';
 import { object,list,text,equal,type JsonObject } from '../../packages/contracts/json-data.js';
 import { truth } from '../../packages/contracts/values.js';
-import { endingPriorityIssues } from '../../packages/contracts/contracts.js';
+import { endingPriorityIssues,isObject } from '../../packages/contracts/contracts.js';
 import type { Validate } from './store.js';
 const get = (r:JsonObject,k:string,f:JsonObject[string]) => k in r ? r[k]! : f;
 const rows = (r:JsonObject,k:string) => list(get(r,k,[])).map(object);
@@ -16,9 +17,14 @@ export function compileModule(document:JsonObject,releaseRevision:unknown,valida
   const d = compatibleDocument(document),conflicts:JsonObject[] = [];
   const conflict = (code:string,path:string,message:string) => {conflicts.push({code,path,message});};
   if (typeof releaseRevision !== 'string' || !/^[a-zA-Z0-9_.-]{1,64}$/.test(releaseRevision)) conflict('RELEASE_REVISION','/revision','发布版本须为 1–64 位字母、数字、点、下划线或短横线');
-  const priorities = endingPriorityIssues(get(d,'endings',[])); conflicts.push(...priorities.map(i => ({...i})));
+  const endings = Array.isArray(d.endings) ? d.endings : [];
+  const priorities = endingPriorityIssues(endings.map(r => isObject(r) && lacksEndingConditions(r) ? null : r));
+  for (const issue of priorities) {
+    const index = Number(issue.path.split('/')[2]);
+    conflict(issue.code,issue.path,'结局「'+endingLabel(object(endings[index]),index)+'」：'+issue.message);
+  }
   let checked:ReturnType<Validate>;
-  try {checked = validate(d);} catch(error) {
+  try {checked = validate(d,undefined,'preview');} catch(error) {
     if (!(error instanceof Invalid || error instanceof TypeError || error instanceof RangeError || error instanceof SyntaxError)) throw error;
     if (!(priorities.length && error instanceof Invalid && error.path === '/endings')) conflict('INVALID_DRAFT',error instanceof Invalid ? error.path : '/',error.message); return {ready:false,conflicts};
   }
@@ -104,7 +110,7 @@ export function compileModule(document:JsonObject,releaseRevision:unknown,valida
   const groups = new Map<string,{location:JsonObject[string];item:JsonObject[string];trigger:JsonObject[string];checks:JsonObject[]}>();
   for (const r of rows(d,'checks')) {const source = object(r.source); if (source.type === 'answer') continue; const key = digest([source.location!,source.item!,r.trigger!]); let group = groups.get(key); if (!group) {group = {location:source.location!,item:source.item!,trigger:r.trigger!,checks:[]}; groups.set(key,group);} group.checks.push(r);}
   for (const [hash,group] of groups) {const name = entities.find(e => e.key === group.item)!.name; push('actions',{key:'source_'+hash.slice(0,32),label:({observe:'观察',interact:'互动',acquire:'尝试获取'} as Record<string,string>)[text(group.trigger)]+' · '+text(name),subject:group.item,visibility:{predicate:'source_item',location:group.location,item:group.item},plan:{format_version:1,steps:group.checks.map(r => checkNode(r,'source_'+text(r.id).replaceAll('-','')))}});}
-  for (const r of rows(d,'endings')) push('endings',{key:mapped(r.id),title:get(r,'name','未命名结局'),priority:r.priority!,conditions:copy(r.conditions!),description:r.description_ref!,epilogue:r.epilogue_ref!});
+  for (const r of rows(d,'endings').filter(r => !lacksEndingConditions(r))) push('endings',{key:mapped(r.id),title:get(r,'name','未命名结局'),priority:r.priority!,conditions:copy(r.conditions!),description:r.description_ref!,epilogue:r.epilogue_ref!});
   if (truth(start.characters)) {
     const selection = object(start.characters),presets = new Map(rows(d,'investigators').map(r => [mapped(r.id),r]));
     selection.presets = list(selection.presets).map(key => {const r = presets.get(text(key))!; return {key:text(r.id).replaceAll('-',''),label:get(r,'name','未命名调查员'),summary:get(r,'summary',''),card:copy(r.card!),items:copy(get(r,'items',[])),states:copy(get(r,'states',{})),...Object.fromEntries(['location','resources','occupation'].filter(k => truth(r[k])).map(k => [k,copy(r[k]!)]))};});

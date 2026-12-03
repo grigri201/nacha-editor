@@ -21,7 +21,7 @@ CREATE INDEX refs_target ON refs(module_id,target);
 `;
 export interface Reference {target:string;path:string}
 export interface Issue {path:string;message:string}
-export type Validate = (doc:JsonObject,previous?:JsonObject) => {refs:Reference[];issues:Issue[]};
+export type Validate = (doc:JsonObject,previous?:JsonObject,mode?:'preview') => {refs:Reference[];issues:Issue[]};
 export const revision = (doc:JsonObject) => sha256(encode(doc,true));
 const fileFields = 'module_id,id,name,mime,size,sha256,status';
 const serialize = (value:JsonValue) => encode(value,false);

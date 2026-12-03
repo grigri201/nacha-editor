@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: grigri201/solo-trpg
-          ref: f068ff2cebc89f11bd473f4ab60a4aaf862ce7ac
+          ref: e2b0e8c2b0b4ca2414ca45f0ec97c7c0b0de371f
           path: .build/solo-trpg
           token: ${{ secrets.SOLO_TRPG_READ_TOKEN || github.token }}
           persist-credentials: false

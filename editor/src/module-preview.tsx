@@ -1,9 +1,11 @@
 import {useEffect,useMemo,useState} from 'react';
 import qrcode from 'qrcode-generator';
+import {previewEndings} from '../shared/preview-endings';
+import type {Row} from './model';
 import {api} from './api';
 import {Button,Field,Input,Select} from './controls';
 
-type Status={addresses:string[];url:string|null};
+type Status={addresses:string[];url:string|null;endings:ReturnType<typeof previewEndings>|null};
 function InviteCode({url}:{url:string}){
  const path=useMemo(()=>{
    const qr=qrcode(0,'M');qr.addData(url);qr.make();
@@ -13,7 +15,7 @@ function InviteCode({url}:{url:string}){
  },[url]);
  return <svg width="224" height="224" viewBox={'0 0 '+path.size+' '+path.size} role="img" aria-label="模组预览访问二维码" shapeRendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path d={path.cells} fill="black"/></svg>;
 }
-export function ModulePreview({id,prepare}:{id:string;prepare:()=>Promise<{revision:string}>}){
+export function ModulePreview({id,prepare,endings}:{id:string;endings:Row[];prepare:()=>Promise<{revision:string}>}){
  const [status,setStatus]=useState<Status>(),[address,setAddress]=useState(''),[port,setPort]=useState('17832');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
  const endpoint='/modules/'+encodeURIComponent(id)+'/preview';
@@ -35,6 +37,7 @@ export function ModulePreview({id,prepare}:{id:string;prepare:()=>Promise<{revis
    }catch(e){setError(e instanceof Error?e.message:String(e));setRefresh(n=>n+1);}
    finally{setBusy(false);}
  }
+ const endingInfo=status?.url?status.endings:previewEndings(endings);
  const addresses=status?.addresses??[];
  const selected=status?.url?new URL(status.url).hostname:addresses.includes(address)?address:addresses[0]??'';
  return <>
@@ -48,6 +51,10 @@ export function ModulePreview({id,prepare}:{id:string;prepare:()=>Promise<{revis
    {status?.url?<><InviteCode url={status.url}/><p className="hint">用同一局域网中的手机扫码游玩。关闭服务会清除本次存档。</p>
      <a href={status.url} target="_blank" rel="noreferrer">打开预览地址</a></>:
      <p className="hint">{status&&!status.addresses.length?'请先连接局域网。':'启动时使用当前草稿的快照，后续编辑将在下次启动时生效。'}</p>}
+   {endingInfo&&(endingInfo.skipped.length>0||endingInfo.playable===0)&&<div role="status" className="hint">
+     {endingInfo.skipped.length>0&&<p>{status?.url?'本次试玩已跳过':'启动时将跳过'} {endingInfo.skipped.length} 个尚未设置触发条件的结局：{endingInfo.skipped.join('、')}。</p>}
+     {endingInfo.playable===0&&<p>本次试玩可以继续探索，但无法触发结局。</p>}
+   </div>}
    <Button variant="primary" disabled={busy||!status||(!status.url&&(!selected||!Number.isInteger(Number(port))||Number(port)<1024||Number(port)>65535))} onClick={()=>void toggle()}>{busy?'处理中…':status?.url?'关闭服务':'启动'}</Button>
    {error&&<p role="alert" className="error">{error}</p>}
    {!status&&error&&<Button onClick={()=>{setError('');setRefresh(n=>n+1);}}>重试</Button>}

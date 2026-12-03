@@ -5,6 +5,7 @@ import {encode} from '../../packages/contracts/codec.js';
 import {list,object,text,type JsonObject} from '../../packages/contracts/json-data.js';
 import {Invalid} from './document.js';
 import type {ManagedFiles} from './files.js';
+import {previewEndings} from '../shared/preview-endings.js';
 import {compileModule} from './preview-compiler.js';
 import {revision,type Store} from './store.js';
 
@@ -33,7 +34,7 @@ export function previewSnapshot(doc:JsonObject,store:Store,managed:ManagedFiles)
   const scenes=list(doc.entities).map(object).filter(row=>row.kind==='location'&&row.scene_image_asset).map(row=>({
     key:text(row.key??'u_'+text(row.id).replaceAll('-','')),name:text(row.name),file:freeze(text(assets.get(row.scene_image_asset)?.file_id)),
   }));
-  return {module:serialized,catalog:encode(doc.rule_catalog?object(doc.rule_catalog).catalog!:catalog() as unknown as JsonObject,false),files,scenes};
+  return {endings:previewEndings(list(doc.endings ?? []).map(object)),module:serialized,catalog:encode(doc.rule_catalog?object(doc.rule_catalog).catalog!:catalog() as unknown as JsonObject,false),files,scenes};
 }
 
 interface Listener {url:string;close():Promise<void>}
@@ -45,13 +46,14 @@ const runtimeUrl=new URL('./preview/runtime.mjs',import.meta.url);
 const loadRuntime=():Promise<Runtime>=>import(runtimeUrl.href);
 export class ModulePreviews {
   private secret=randomBytes(32).toString('hex');
-  private live=new Map<string,Listener>();
+  private live=new Map<string,{listener:Listener;endings:ReturnType<typeof previewEndings>}>();
   private busy=new Set<string>();
   private disposed=false;
   constructor(private runtime=loadRuntime){}
   async status(mid:string){
     const runtime=await this.runtime();
-    return {url:this.live.get(mid)?.url??null,addresses:runtime.lanAddresses()};
+    const active=this.live.get(mid);
+    return {url:active?.listener.url??null,endings:active?.endings??null,addresses:runtime.lanAddresses()};
   }
   async start(mid:string,port:number,address:string,snapshot:()=>ReturnType<typeof previewSnapshot>){
     if(this.disposed||this.live.has(mid)||this.busy.has(mid))throw new Invalid('/preview','预览正在运行或切换中',409);
@@ -59,10 +61,11 @@ export class ModulePreviews {
     try{
       const runtime=await this.runtime();
       if(this.disposed)throw new Error('工作区已关闭');
-      const listener=await runtime.startPreview(snapshot(),mid,port,address,this.secret);
+      const frozen=snapshot();
+      const listener=await runtime.startPreview(frozen,mid,port,address,this.secret);
       if(this.disposed){await listener.close();throw new Error('工作区已关闭');}
-      this.live.set(mid,listener);
-      return {url:listener.url,addresses:runtime.lanAddresses()};
+      this.live.set(mid,{listener,endings:frozen.endings});
+      return {url:listener.url,endings:frozen.endings,addresses:runtime.lanAddresses()};
     }catch(error){
       if(error instanceof Invalid)throw error;
       const reason=(error as NodeJS.ErrnoException).code==='EADDRINUSE'?'端口已占用，请选择其他端口':error instanceof Error?error.message:String(error);
@@ -71,7 +74,7 @@ export class ModulePreviews {
   }
   async stop(mid:string){
     if(this.busy.has(mid))throw new Invalid('/preview','预览正在切换中',409);
-    const listener=this.live.get(mid);
+    const listener=this.live.get(mid)?.listener;
     if(listener){
       this.busy.add(mid);this.live.delete(mid);
       try{await listener.close();}finally{this.busy.delete(mid);}
@@ -80,7 +83,7 @@ export class ModulePreviews {
   }
   dispose(){
     this.disposed=true;
-    for(const listener of this.live.values())void listener.close().catch(()=>console.error('模组预览关闭失败'));
+    for(const {listener} of this.live.values())void listener.close().catch(()=>console.error('模组预览关闭失败'));
     this.live.clear();
   }
 }

@@ -13,15 +13,18 @@ import { validateEntity,type EntityCatalog } from './entity-validation.js';
 import { validatePlacement,validatePath,validateSchedule } from './movement-validation.js';
 import {encounterSchema} from '../shared/encounters.js';
 import {encounterIssues} from '../shared/encounter-issues.js';
+import { lacksEndingConditions } from '../shared/preview-endings.js';
 import { validateRecord } from './record-validation.js';
 import { validateStoryboard } from './storyboard.js';
 import type { Validate } from './store.js';
 export type AuthoringCatalog = ContractMetadata & EntityCatalog;
 export function documentValidator(catalogFor:(document:JsonObject)=>AuthoringCatalog):Validate {
-  return (input,previous) => {
+  return (input,previous,mode) => {
+    const skipEnding = (row:JsonObject) => mode === 'preview' && lacksEndingConditions(row);
     const ctx = new ValidationContext(input,previous),doc = ctx.doc,catalog = catalogFor(doc),v = new PlanValidation(ctx,catalog),startMinute = validateDocumentFields(v);
     const placementPairs = new Set<string>(),dialoguePairs = new Set<string>(),holderEdges = new Map<string,string>();
     for (const {collection:c,row:r,path:p} of ctx.index.values()) {
+      if (c === 'endings' && skipEnding(r)) continue;
       validatePhaseAssociations(ctx,c,r,p);
       if (c === 'phases') validatePhase(v,r,p);
       else if (c === 'entities') validateEntity(v,r,p,holderEdges,catalog);
@@ -48,7 +51,7 @@ export function documentValidator(catalogFor:(document:JsonObject)=>AuthoringCat
     for (const placement of placementIssues(list(doc.entities).map(object),start,pool,'id')) {if (placement.incomplete) ctx.issue(placement.path,placement.message); else throw new Invalid(placement.path,placement.message);}
     const phases = list(doc.phases).map(object),phaseIds = phases.map(p => text(p.id)),startIndex = phaseIds.indexOf(String(start.phase));
     if (phases.length) {
-      if (!truth(doc.endings)) ctx.issue('/phases/'+(phases.length-1)+'/exit','尚未配置结局，最后阶段将无法结束；请补充结局及其条件');
+      if (mode !== 'preview' && !truth(doc.endings)) ctx.issue('/phases/'+(phases.length-1)+'/exit','尚未配置结局，最后阶段将无法结束；请补充结局及其条件');
       if (startIndex >= 0) for (const [i,phase] of phases.entries()) if (i >= startIndex && staticTruth(object(phase.exit ?? {}).condition,text(phase.id),new Set(phaseIds.slice(startIndex,i))) === false) ctx.issue('/phases/'+i+'/exit/condition','离幕条件与阶段顺序矛盾：当前或未来阶段不能要求已完成，未经过的阶段也不会自动完成');
     }
     const checks = list(doc.checks).map(object);
@@ -58,7 +61,7 @@ export function documentValidator(catalogFor:(document:JsonObject)=>AuthoringCat
       const answer = entry.row,success = object(get(object(get(object(get(check,'node',{})),'branches',{})),'success',{})),body = get(success,'text','');
       if (truth(success.text_ref) || body !== '' && body !== get(answer,'body','')) ctx.issue('/checks/'+i+'/node/branches/success','成功使用原回答正文，请移除不同的成功正文或共享引用后再发布');
     }
-    const priorities = list(doc.endings).map(object).filter(e => 'priority' in e).map(e => e.priority);
+    const priorities = list(doc.endings).map(object).filter(e => !skipEnding(e) && 'priority' in e).map(e => e.priority);
     need(priorities.every(x => typeof x === 'bigint' || typeof x === 'number' && Number.isSafeInteger(x)) && new Set(priorities.map(String)).size === priorities.length,'/endings','结局优先级须为互不重复的整数');
     need(list(doc.investigators).length <= 20,'/investigators','最多 20 张预设调查员'); validateStoryboard(doc,previous,ctx.ref.bind(ctx));
     return {refs:ctx.refs.filter(r => !r.path.endsWith('/file_id')),issues:ctx.issues};
