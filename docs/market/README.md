@@ -18,6 +18,6 @@ Nacha 使用 GitHub Release 分发预构建插件包。DSH Market 从 `awesome-d
 
 **PR 正文草稿**
 
-> Nacha is a scenario editor for Call of Cthulhu 7e authors using DSH Desktop. Authors can arrange scenes and clues on a storyboard, revise drafts through DSH chat, and export PDF or Markdown manuscripts. The DSH bundle manifest lives in the repository’s `plugin/` directory. The catalog entry links the prebuilt package attached to the v0.1.4 release.
+> Nacha is a Call of Cthulhu 7e scenario editor for DeepSeek Harness Desktop. Edit your scenario by hand on the storyboard or ask AI to help, then export it as a PDF or as Markdown with illustrations. The DSH bundle manifest lives in the repository’s `plugin/` directory. The catalog entry links the prebuilt package attached to the v0.1.4 release.
 
 将正文放在目录仓库 PR 模板的核对项之前，按提交时的实际状态勾选。合并并同步后，在桌面插件市场搜索 **Nacha**，确认市场卡片和安装入口。以后升级版本时，先发布新附件，再提 PR 更新条目的 `tarball`。

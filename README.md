@@ -6,7 +6,7 @@
 
 # Nacha
 
-Nacha 是 DeepSeek Harness Desktop（DSH）的 CoC7 模组编辑器。你可以在故事板上编排剧情、地点和角色，也可以在 DSH 聊天里直接修改草稿。
+Nacha 是为 DeepSeek Harness Desktop 开发的 CoC7 模组编辑器。你可以在故事板上手动编辑，或者让 AI 帮你编辑跑团模组，最后将模组导出为 PDF 或带插图的 Markdown。
 
 给调查员写下一条线索后，可以在同一张故事板上安排谁会透露它、何时开口，以及一次失败的检定会把调查引向哪里。用时间轴排练对白和行动，定稿后可导出整本 PDF、分幕 PDF 或带配图的 Markdown。
 
