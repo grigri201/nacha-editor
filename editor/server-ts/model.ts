@@ -48,7 +48,7 @@ export function documentValidator(catalogFor:(document:JsonObject)=>AuthoringCat
     for (const start of holderEdges.keys()) {const seen = new Set<string>(); let cursor = start; while (holderEdges.has(cursor)) {need(!seen.has(cursor),'/entities','容器持有链不能形成循环'); seen.add(cursor); cursor = holderEdges.get(cursor)!;}}
     const start = object(doc.start),selection = truth(start.characters) ? object(start.characters) : {},presetIds = new Set(list(get(selection,'presets',[]))),pool = new Set(list(get(object(get(selection,'custom',{})),'items',[])).map(text));
     for (const preset of list(doc.investigators).map(object)) if (presetIds.has(preset.id!)) for (const item of list(get(preset,'items',[]))) pool.add(text(item));
-    for (const placement of placementIssues(list(doc.entities).map(object),start,pool,'id')) {if (placement.incomplete) ctx.issue(placement.path,placement.message); else throw new Invalid(placement.path,placement.message);}
+    for (const placement of placementIssues(list(doc.entities).map(object),start,pool,'id')) {if (placement.incomplete) ctx.issue(placement.path,placement.message,placement.code); else throw new Invalid(placement.path,placement.message);}
     const phases = list(doc.phases).map(object),phaseIds = phases.map(p => text(p.id)),startIndex = phaseIds.indexOf(String(start.phase));
     if (phases.length) {
       if (mode !== 'preview' && !truth(doc.endings)) ctx.issue('/phases/'+(phases.length-1)+'/exit','尚未配置结局，最后阶段将无法结束；请补充结局及其条件');

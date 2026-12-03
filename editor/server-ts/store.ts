@@ -20,7 +20,7 @@ CREATE INDEX records_order ON records(module_id,collection,ordinal);
 CREATE INDEX refs_target ON refs(module_id,target);
 `;
 export interface Reference {target:string;path:string}
-export interface Issue {path:string;message:string}
+export interface Issue {path:string;message:string;code?:string}
 export type Validate = (doc:JsonObject,previous?:JsonObject,mode?:'preview') => {refs:Reference[];issues:Issue[]};
 export const revision = (doc:JsonObject) => sha256(encode(doc,true));
 const fileFields = 'module_id,id,name,mime,size,sha256,status';

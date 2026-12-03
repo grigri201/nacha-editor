@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {openEditorStore} from '../../server-ts/local.js';
 import {ManagedFiles} from '../../server-ts/files.js';
 import {recordTemplate} from '../../server-ts/document-edits.js';
-import {object} from '../../../packages/contracts/json-data.js';
+import {list,object} from '../../../packages/contracts/json-data.js';
 import {Invalid} from '../../server-ts/document.js';
 import {revision} from '../../server-ts/store.js';
 import {previewSnapshot,ModulePreviews} from '../../server-ts/preview.js';
@@ -51,6 +51,30 @@ test('preview omits unconfigured endings and preserves the draft and its diagnos
     assert.equal(endings[0].description,'public');
   }finally{store.close();}
 });
+test('preview supplies missing exits and defers unplaced holders with their contents on the snapshot only',()=>{
+  const store=openEditorStore(':memory:');
+  try{
+    const {doc,actor}=publicationDocument();
+    object(actor.initial).attributes={str:65};
+    const phase=recordTemplate('phases',{summary:'概要',body:'正文'});
+    doc.phases=[phase];object(doc.start).phase=phase.id!;
+    const box=recordTemplate('entities',{kind:'container',key:'box'});
+    const bag=recordTemplate('entities',{kind:'container',key:'bag',initial:{holder:box.id!}});
+    const item=recordTemplate('entities',{key:'item',initial:{holder:bag.id!,quantity:2}});
+    list(doc.entities).push(box,bag,item);
+    const before=revision(doc),snapshot=previewSnapshot(doc,store,new ManagedFiles(store,'.'));
+    const pkg=JSON.parse(snapshot.module);
+    assert.deepEqual(snapshot.adjustments,{manualExits:1,unplaced:1,dependents:2,placeholderActors:1});
+    const actorStats=pkg.entities.find((e:{kind:string})=>e.kind==='actor').initial.attributes;
+    assert.deepEqual(actorStats,{str:65,con:50,siz:50,dex:50,app:50,int:50,pow:50,edu:50});
+    assert.deepEqual(pkg.phases[0].exit,{condition:{predicate:'always'}});
+    assert.deepEqual(pkg.entities.slice(-3).map((r:{initial:unknown})=>r.initial),[
+      {spawn:false},{holder:'box',spawn:false},{holder:'bag',quantity:2,spawn:false}
+    ]);
+    assert.equal(revision(doc),before);
+    assert.ok(store.validate(doc).issues.some(i=>i.code==='INITIAL_PLACEMENT_REQUIRED'));
+  }finally{store.close();}
+});
 test('disposing the workspace while the listener is starting closes it once',async()=>{
   let ready!:()=>void,started!:()=>void,closed=0;
   const entered=new Promise<void>(resolve=>{started=resolve;});
@@ -58,7 +82,7 @@ test('disposing the workspace while the listener is starting closes it once',asy
   const previews=new ModulePreviews(async()=>({lanAddresses:()=>[],async startPreview(){
     started();await held;return {url:'fixture',async close(){closed++;}};
   }}));
-  const snapshot={endings:{playable:0,skipped:[]},module:'',catalog:'',files:new Map(),scenes:[]};
+  const snapshot={adjustments:{manualExits:0,unplaced:0},endings:{playable:0,skipped:[]},module:'',catalog:'',files:new Map(),scenes:[]};
   const start=previews.start('draft',17832,'fixture',()=>snapshot);
   await entered;
   await assert.rejects(previews.start('draft',17832,'fixture',()=>snapshot));

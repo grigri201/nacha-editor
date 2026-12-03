@@ -7,7 +7,7 @@ import {collections,isPhysicalObject,phaseAssociations,type Collection,type Row}
 export {collections,phaseAssociations,references,type Collection,type Row} from '../shared/authoring-queries.js';
 export type Document = {id:string;format_version:1;rule_id:'rule-coc7';title:string;summary:string;opening:string;start:Record<string,any>;rule_config:Record<string,any>;rule_catalog?:{revision:string;catalog_hash:string;catalog:Record<string,any>}} & Record<Collection,Row[]>;
 export type Catalog = Record<string,any>;
-export type Issue = {path:string;message:string};
+export type Issue = {path:string;message:string;code?:string};
 export const kinds:Record<string,string>={location:'地点',actor:'角色',item:'物品',object:'物件',container:'容器'};
 export const attrs:Record<string,string>={str:'力量',con:'体质',siz:'体型',dex:'敏捷',app:'外貌',int:'智力',pow:'意志',edu:'教育'};
 export const outcomes:Record<string,string>={automatic:'自动',success:'成功',failure:'失败',fumble:'大失败',push_failure:'孤注一掷失败'};

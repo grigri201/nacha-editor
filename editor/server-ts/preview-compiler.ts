@@ -1,9 +1,11 @@
 /** Deterministic authoring projection. Content is rewritten only through validated references. */
+import { previewAdjustments,adjustmentCounts } from '../shared/preview-adjustments.js';
 import { endingLabel,lacksEndingConditions } from '../shared/preview-endings.js';
 import { compileEncounters } from './preview-encounter-compiler.js';
 import {informationPassages,publicLocationBody} from '../shared/truth.js';
 import { copy,compatibleDocument,Invalid } from './document.js';
 import { documentValidator } from './model.js';
+import { ATTRIBUTES } from './validation-context.js';
 import { authoringCatalog } from './catalog.js';
 import { digest } from '../../packages/contracts/codec.js';
 import { object,list,text,equal,type JsonObject } from '../../packages/contracts/json-data.js';
@@ -24,7 +26,28 @@ export function compileModule(document:JsonObject,releaseRevision:unknown,valida
     conflict(issue.code,issue.path,'结局「'+endingLabel(object(endings[index]),index)+'」：'+issue.message);
   }
   let checked:ReturnType<Validate>;
-  try {checked = validate(d,undefined,'preview');} catch(error) {
+  let adjustments:ReturnType<typeof adjustmentCounts>;
+  try {
+    checked = validate(d,undefined,'preview');
+    const changes = previewAdjustments(checked.issues,rows(d,'entities'),[...ATTRIBUTES]);
+    adjustments = adjustmentCounts(changes);
+    if (changes.phases.length || changes.entities.length || changes.actors.length) {
+      const phases = rows(d,'phases'),entities = rows(d,'entities');
+      for (const i of changes.phases) phases[i]!.exit = {condition:{predicate:'always'}};
+      for (const i of [...changes.entities,...changes.dependents]) {
+        const entity = entities[i]!;
+        const initial = object(entity.initial ?? {});
+        entity.initial = {...initial,spawn:false,...(initial.spawn_with_holder ? {spawn_with_holder:false} : {})};
+      }
+      for (const {index,missing} of changes.actors) {
+        const entity = entities[index]!,initial = object(entity.initial ?? {});
+        const attributes = object(initial.attributes ?? {});
+        for (const key of missing) attributes[key]=50;
+        entity.initial = {...initial,attributes};
+      }
+      checked = validate(d,undefined,'preview');
+    }
+  } catch(error) {
     if (!(error instanceof Invalid || error instanceof TypeError || error instanceof RangeError || error instanceof SyntaxError)) throw error;
     if (!(priorities.length && error instanceof Invalid && error.path === '/endings')) conflict('INVALID_DRAFT',error instanceof Invalid ? error.path : '/',error.message); return {ready:false,conflicts};
   }
@@ -116,5 +139,5 @@ export function compileModule(document:JsonObject,releaseRevision:unknown,valida
     selection.presets = list(selection.presets).map(key => {const r = presets.get(text(key))!; return {key:text(r.id).replaceAll('-',''),label:get(r,'name','未命名调查员'),summary:get(r,'summary',''),card:copy(r.card!),items:copy(get(r,'items',[])),states:copy(get(r,'states',{})),...Object.fromEntries(['location','resources','occupation'].filter(k => truth(r[k])).map(k => [k,copy(r[k]!)]))};});
   }
   if (truth(d.opening)) pkg.opening = d.opening!;
-  return {ready:!conflicts.length,conflicts,package:pkg};
+  return {ready:!conflicts.length,conflicts,adjustments,package:pkg};
 }

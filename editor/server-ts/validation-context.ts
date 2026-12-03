@@ -46,7 +46,7 @@ export class ValidationContext {
       for (const field of ['name','title','body','description','fallback','truth','public_body','note','match_note']) if (field in row) {const limit = ['notes','annotations','assets'].includes(collection) && ['body','note'].includes(field) ? 128000 : 8000; need(validText(row[field],limit),p+'/'+field,'文本字段须为 0–'+limit+' 字符');}
     }
   }
-  issue(path:string,message:string):void {this.issues.push({path,message});}
+  issue(path:string,message:string,code?:string):void {this.issues.push(code ? {path,message,code} : {path,message});}
   moduleTime(value:unknown,p:string):number|null {
     if (value == null) {this.issue(p,'模组时间待设置'); return null;}
     need(contracts.isObject(value) && Object.keys(value).every(k => ['day','minute_of_day'].includes(k)),p,'时间须为 day 与 minute_of_day 对象');

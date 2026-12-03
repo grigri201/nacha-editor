@@ -13,7 +13,7 @@ type SavePicker=(options:{
 
 export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{revision:string;document:Document}>;close:()=>void}){
  const [tab,setTab]=useState<'export'|'preview'>('export');
- const {d,files,catalog}=useEditor();
+ const {d,files,catalog,issues}=useEditor();
  const truths=useMemo(()=>truthEntries(d).filter(entry=>entry.isTruth).length,[d]);
  const [format,setFormat]=useState<ExportFormat>('pdf'),[pdfLayout,setPdfLayout]=useState<Layout>('whole');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState('');
@@ -89,7 +89,7 @@ export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{
    }} onClick={()=>setTab(t)}>{t==='export'?'文件导出':'模组预览'}</Button>)}
   </div>
   <section id="export-panel" role="tabpanel" aria-labelledby={'export-tab-'+tab}>
-  {tab==='preview'?<ModulePreview endings={d.endings} id={id} prepare={prepare}/>:<>
+  {tab==='preview'?<ModulePreview entities={d.entities} issues={issues} endings={d.endings} id={id} prepare={prepare}/>:<>
   <Field label="导出格式"><Select disabled={busy||downloading} empty={false} value={format} onChange={v=>{setFormat(v as ExportFormat);reset();}} options={[['pdf','PDF'],['markdown','Markdown + assets（ZIP）']]}/></Field>
   {format==='pdf'&&<Field label="PDF 范围"><Select disabled={busy||downloading} empty={false} value={pdfLayout} onChange={v=>{setPdfLayout(v as Layout);reset();}} options={[['whole','全模组导出'],['phases','按幕导出']]}/></Field>}
   {format==='markdown'&&truths>0&&<p className="hint">文末的「真相（守密人）」包含 {truths} 条真相。</p>}

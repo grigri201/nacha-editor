@@ -42,7 +42,7 @@ export function validatePhase(v:PlanValidation,r:JsonObject,p:string):void {
   if (!(r.name as string).trim()) ctx.issue(p+'/name','阶段名称待填写'); if (!(r.summary as string).trim()) ctx.issue(p+'/summary','剧情概要待填写');
   prose(ctx,r,'body',p); if (!truth(r.body) && !truth(r.body_ref)) ctx.issue(p+'/body','玩家可见正文待填写');
   if ('outro' in r) prose(ctx,r,'outro',p);
-  const exit = r.exit; if (exit == null) ctx.issue(p+'/exit','请设置离幕条件，或明确选择无条件继续；缺少设置不能发布');
+  const exit = r.exit; if (exit == null) ctx.issue(p+'/exit','请设置离幕条件，或明确选择无条件继续；缺少设置不能发布','PHASE_EXIT_REQUIRED');
   else {need(within(exit,['condition','blocked']),p+'/exit','离幕设置只允许 condition 和 blocked'); ctx.condition(exit.condition,p+'/exit/condition'); const blocked = get(exit,'blocked',''); ctx.text(blocked,p+'/exit/blocked'); need(template(blocked).every(k => k === 'actor_name'),p+'/exit/blocked','离幕提示只允许 actor_name 变量，不能引用尚未获知的信息');}
   const interlude = r.interlude;
   if (interlude != null) {
