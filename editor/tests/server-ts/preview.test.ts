@@ -82,7 +82,7 @@ test('disposing the workspace while the listener is starting closes it once',asy
   const previews=new ModulePreviews(async()=>({lanAddresses:()=>[],async startPreview(){
     started();await held;return {url:'fixture',async close(){closed++;}};
   }}));
-  const snapshot={notes:[],basicMode:false,adjustments:{manualExits:0,unplaced:0},endings:{playable:0,skipped:[]},module:'',catalog:'',files:new Map(),scenes:[]};
+  const snapshot={repairIssues:[],notes:[],basicMode:false,adjustments:{manualExits:0,unplaced:0},endings:{playable:0,skipped:[]},module:'',catalog:'',files:new Map(),scenes:[]};
   const start=previews.start('draft',17832,'fixture',()=>snapshot);
   await entered;
   await assert.rejects(previews.start('draft',17832,'fixture',()=>snapshot));
@@ -108,8 +108,11 @@ test('a structurally unusable draft retains only its public opening in the basic
   const store=openEditorStore(':memory:');
   try{
     const {doc}=publicationDocument();doc.rule_id='invalid';doc.opening='公开开场';
+    doc.start={actor:'7a223e5e-3de0-4881-83f4-a2a1a0f04ac2',location:'5791bfca-922a-4adc-bee0-5ac1d6e1c8f9'};
     const snapshot=previewSnapshot(doc,store,new ManagedFiles(store,'.'));
     assert.equal(snapshot.basicMode,true);
+    for(const issue of [{path:'/',code:'MODULE_FORMAT'},{path:'/start/actor',code:'DRAFT_REFERENCE'},{path:'/start/location',code:'DRAFT_REFERENCE'}])
+      assert.ok(snapshot.repairIssues.some(({path,code})=>path===issue.path && code===issue.code));
     assert.ok(snapshot.notes.some(note=>note.includes('基础试玩')));
     assert.equal(JSON.parse(snapshot.module).opening,doc.opening);
     assert.ok(!snapshot.module.includes('作者真相'));

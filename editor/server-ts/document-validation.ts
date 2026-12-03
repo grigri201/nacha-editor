@@ -7,10 +7,13 @@ import { RuleError } from '../../packages/coc7/common.js';
 import { walk,need } from './document.js';
 import { UUID,integer,get } from './validation-context.js';
 import type { PlanValidation } from './plan-validation.js';
+export function* documentReferences(doc:JsonObject):Generator<[string,string]> {
+  for (const [p,value] of walk(doc)) if (!p.startsWith('/rule_catalog/') && typeof value === 'string' && UUID.test(value) && !p.endsWith('/id') && !p.endsWith('/file_id')) yield [p,value];
+}
 /** Runs once before collection-specific validation; does not replace that validation. */
 export function validateDocumentFields(v:PlanValidation):number|null {
   const ctx = v.ctx,doc = ctx.doc,start = object(doc.start);
-  for (const [p,value] of walk(doc)) if (!p.startsWith('/rule_catalog/') && typeof value === 'string' && UUID.test(value) && !p.endsWith('/id') && !p.endsWith('/file_id')) ctx.ref(value,p);
+  for (const [p,value] of documentReferences(doc)) ctx.ref(value,p);
   for (const k of ['actor','location']) if (truth(start[k])) ctx.ref(start[k],'/start/'+k,new Set(['entities']),new Set([k === 'location' ? 'location' : 'actor']));
   ctx.ref(start.phase,'/start/phase',new Set(['phases']),undefined,truth(doc.phases));
   const startMinute = ctx.moduleTime(start.time,'/start/time'),selection = start.characters;

@@ -1,6 +1,7 @@
 import {COLLECTIONS,copy,Invalid} from './document.js';
+import {documentReferences} from './document-validation.js';
 import {authoringCatalog} from './catalog.js';
-import {ATTRIBUTES,integer} from './validation-context.js';
+import {ATTRIBUTES,integer,UUID} from './validation-context.js';
 import {recordTemplate} from './document-edits.js';
 import {compileModule} from './preview-compiler.js';
 import {object,list,text,type JsonObject} from '../../packages/contracts/json-data.js';
@@ -107,8 +108,37 @@ function repairConflicts(doc:JsonObject,issues:JsonObject[],notes:Set<string>){
   return changed;
 }
 
-export function compilePreviewDraft(input:JsonObject,version:string,validate:Validate,notes:Set<string>){
+export interface DraftRepairIssue {path:string;code:string}
+
+const reasonCodes=new Map([
+  ['格式版本或规则标识不正确','MODULE_FORMAT'],['记录 ID 不合法','RECORD_ID'],['模组 ID 不合法','RECORD_ID'],
+  ['记录 ID 重复','RECORD_ID'],['稳定 key 重复、保留或不合法','CONTENT_KEYS'],
+  ['引用不存在或不属于当前模组','DRAFT_REFERENCE'],['正文 content 变量引用不存在','DRAFT_REFERENCE'],
+  ['引用类型错误','REFERENCE_TYPE'],['对象类型不符合要求','REFERENCE_TYPE'],['待选择引用','MISSING_REFERENCE'],
+  ['条件待完善','CONDITION'],['条件参数待完善','CONDITION'],['条件类型或嵌套深度不合法','CONDITION'],
+  ['未知模组字段','UNKNOWN_FIELD'],['记录集合须为数组，最多 10000 条','COLLECTION_SHAPE'],
+]);
+
+// A fatal validation error can mask other broken links. Inspect the original graph using
+// the same reference traversal as the document validator, including rows skipped on retry.
+export function missingDraftReferences(doc:JsonObject,report:(issue:DraftRepairIssue)=>void){
+  const ids=new Set<string>();
+  for(const key of COLLECTIONS){
+    const records=doc[key];
+    if(Array.isArray(records))for(const row of records){
+      if(row && typeof row==='object' && 'id' in row && typeof row.id==='string')ids.add(row.id);
+    }
+  }
+  for(const [path,id] of documentReferences(doc))if(!ids.has(id))report({path,code:'DRAFT_REFERENCE'});
+}
+
+export function compilePreviewDraft(input:JsonObject,version:string,validate:Validate,notes:Set<string>,report:(issue:DraftRepairIssue)=>void){
   const doc=copy(input);
+  const positions=new WeakMap<object,number>();
+  for(const key of COLLECTIONS){
+    const records=doc[key];
+    if(Array.isArray(records))records.forEach((row,i)=>{if(row && typeof row==='object')positions.set(row,i);});
+  }
   repairPriorities(doc,notes);
   for(let pass=0;pass<12;pass++){
     repairStart(doc,notes);
@@ -120,7 +150,18 @@ export function compilePreviewDraft(input:JsonObject,version:string,validate:Val
     }
     if(result.ready)return {doc,result};
     const issues=list(result.conflicts).map(object);
+    for(const issue of issues){
+      const parts=text(issue.path).split('/'),key=parts[1]??'',index=parts[2]??'';
+      const records=doc[key];
+      if(COLLECTIONS.some(c=>c===key) && Array.isArray(records) && (/^\d+$/.test(index)||UUID.test(index))){
+        const row=UUID.test(index)?records.find(r=>r && typeof r==='object' && 'id' in r && r.id===index):records[Number(index)];
+        const original=row && typeof row==='object'?positions.get(row):undefined;
+        if(original===undefined)parts.splice(2);else parts[2]=String(original);
+      }
+      report({path:parts.join('/')||'/',code:reasonCodes.get(text(issue.message))??String(issue.code??'INVALID_DRAFT')});
+    }
     if(!repairConflicts(doc,issues,notes))throw new Error(issues.map(i=>i.path+' · '+i.message).join('；'));
   }
+  report({path:'/',code:'DEPENDENT_RECORDS'});
   throw new Error('草稿仍有相互依赖的无效引用');
 }

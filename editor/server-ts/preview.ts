@@ -6,19 +6,23 @@ import {list,object,text,type JsonObject} from '../../packages/contracts/json-da
 import {Invalid} from './document.js';
 import type {ManagedFiles} from './files.js';
 import {previewEndings} from '../shared/preview-endings.js';
-import {compilePreviewDraft} from './preview-draft-recovery.js';
+import {compilePreviewDraft,missingDraftReferences,type DraftRepairIssue} from './preview-draft-recovery.js';
 import {revision,type Store} from './store.js';
 
 export function previewSnapshot(doc:JsonObject,store:Store,managed:ManagedFiles){
   const version=revision(doc),notes=new Set<string>();
   const builtinCatalog=encode(catalog() as unknown as JsonObject,false);
   const files=new Map<string,Uint8Array>(),keys=new Map<string,string>();
+  const issues=new Map<string,DraftRepairIssue>();
+  const report=(issue:DraftRepairIssue)=>issues.set(issue.code+' '+issue.path,issue);
   let compiled:ReturnType<typeof compilePreviewDraft>;
-  try{compiled=compilePreviewDraft(doc,version,store.validate,notes);}
+  try{compiled=compilePreviewDraft(doc,version,store.validate,notes,report);}
   catch(error){
+    missingDraftReferences(doc,report);
+    if(!issues.size)report({path:error instanceof Invalid?error.path:'/',code:'INVALID_DRAFT'});
     notes.add('草稿编译：'+(error instanceof Error?error.message:String(error))+'。已切换基础试玩，仅保留公开开场与临时调查员。');
     const header={title:typeof doc.title==='string'?doc.title:'未命名模组',opening:typeof doc.opening==='string'?doc.opening:'',revision:version};
-    return {basicMode:true,module:encode(header,false),catalog:builtinCatalog,notes:[...notes],adjustments:{},endings:{playable:0,skipped:[] as string[]},files,scenes:[]};
+    return {repairIssues:[...issues.values()],basicMode:true,module:encode(header,false),catalog:builtinCatalog,notes:[...notes],adjustments:{},endings:{playable:0,skipped:[] as string[]},files,scenes:[]};
   }
   const {doc:draft,result}=compiled,mid=text(doc.id);
   const assets=new Map(list(draft.assets).map(object).map(asset=>[asset.id,asset]));
@@ -50,7 +54,7 @@ export function previewSnapshot(doc:JsonObject,store:Store,managed:ManagedFiles)
     const name=text(row.name),file=image(assets.get(row.scene_image_asset)?.file_id,'地点「'+name+'」');
     return file?[{key:text(row.key??'u_'+text(row.id).replaceAll('-','')),name,file}]:[];
   });
-  return {basicMode:false,notes:[...notes],adjustments:object(result.adjustments),endings:previewEndings(list(draft.endings??[]).map(object)),module:serialized,
+  return {repairIssues:[...issues.values()],basicMode:false,notes:[...notes],adjustments:object(result.adjustments),endings:previewEndings(list(draft.endings??[]).map(object)),module:serialized,
     catalog:draft.rule_catalog?encode(object(draft.rule_catalog).catalog!,false):builtinCatalog,files,scenes};
 }
 
