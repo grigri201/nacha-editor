@@ -11,7 +11,8 @@
     "build": "npm run typecheck && vite build && node scripts/build-host.mjs",
     "test": "node --import tsx --test editor/tests/*.test.tsx editor/tests/*.test.mjs editor/tests/server-ts/*.test.ts",
     "pack:dsh": "npm run build && node scripts/package.mjs",
-    "install:dsh": "npm run build && node scripts/package.mjs --install"
+    "install:dsh": "npm run build && node scripts/package.mjs --install",
+    "test:preview": "tsc -p preview/tsconfig.json && tsc -p preview/player/tsconfig.json && node --import tsx --test preview/tests/*.test.ts preview/tests/*.test.tsx"
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.19.0",

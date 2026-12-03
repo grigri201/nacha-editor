@@ -8,6 +8,7 @@
     ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "paths": {"solo-source/*": ["../solo-trpg/*", "./.build/solo-trpg/*"]},
     "jsx": "react-jsx",
     "strict": true,
     "skipLibCheck": true,

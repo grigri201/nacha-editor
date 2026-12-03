@@ -30,13 +30,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: grigri201/solo-trpg
-          ref: 91814f71c90aaec042fd5bf8c951beffa4b7b24a
+          ref: 9280f8e9a4c09113e9b49cf705c47d876a7f33b3
           path: .build/solo-trpg
           token: ${{ secrets.SOLO_TRPG_READ_TOKEN || github.token }}
           persist-credentials: false
       - run: npm ci
         working-directory: .build/solo-trpg
       - run: npm ci
+      - run: npm run test:preview
       - run: npm run pack:dsh
         env:
           SOLO_TRPG_SOURCE: .build/solo-trpg
