@@ -41,7 +41,7 @@ export function ModulePreview({id,prepare}:{id:string;prepare:()=>Promise<{revis
    <div className="preview-endpoint">
      <Field label="局域网地址">{addresses.length>1&&!status?.url
        ?<Select value={selected} onChange={setAddress} options={addresses.map(ip=>[ip,ip])} empty={false} disabled={busy}/>
-       :<Input value={selected} readOnly/>}</Field>
+       :<input value={selected} readOnly/>}</Field>
      <span aria-hidden="true">:</span>
      <Field label="端口号"><Input type="number" min={1024} max={65535} value={port} onChange={setPort} disabled={busy||!!status?.url}/></Field>
    </div>
