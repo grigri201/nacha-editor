@@ -36,7 +36,7 @@ Nacha 是 DeepSeek Harness Desktop（DSH）的 CoC7 模组编辑器。你可以�
 
 ### 从源码安装
 
-需要 Node.js 24.18.0 或更高的 24.x 和 npm。在解压后的源码根目录或已有仓库中运行以下命令。[下载源码 ZIP](https://github.com/grigri201/nacha-editor/archive/refs/heads/main.zip)
+需要 Node.js 24.18.0 或更高的 24.x 和 npm。请将配套的 `solo-trpg` 源码放在同级目录并在其中运行 `npm ci`，再在 Nacha 根目录运行以下命令。可通过 `SOLO_TRPG_SOURCE` 指定游戏源码目录。安装包已包含手机游玩所需的 Web UI 和引擎。[下载源码 ZIP](https://github.com/grigri201/nacha-editor/archive/refs/heads/main.zip)
 
 ```sh
 npm ci
@@ -60,6 +60,10 @@ npm run install:dsh
 在「模组目录」点「创建模组」，填写名称和首个地点。进入故事板后，从「角色」添加一名证人，在角色的「新增对话」写下第一句证词。也可以在故事板聊天里问「这一幕有哪些角色，分别在什么时候出现？」来核对安排。
 
 首次在故事板选择 PDF 导出时，点击 **下载字体**。Nacha 会从 unpkg 下载约 56.6 MB 的中文字体，校验后保存到 `~/.dsh/nacha/fonts/`。之后故事板和聊天均可离线使用这些字体。下载中断后再次点击即可补齐缺失的文件。Markdown 导出可直接使用。
+
+在故事板点 **导出 → 模组预览**，选择局域网地址和端口，点 **启动**，再用连接同一网络的手机扫码。浏览器凭二维码中的 key 进入模组选择页。草稿需要通过游戏发布校验并设定开局角色。游玩期间可继续编辑，重新启动预览即可使用最新草稿。
+
+关闭导出窗口后仍可游玩，再次打开「模组预览」可以取回二维码或关闭服务。关闭服务会清除快照和所有试玩存档。以同一局域网地址、端口重新启动同一模组，已扫码的浏览器会回到模组选择页。新浏览器需要扫描本次的二维码。
 
 草稿数据库默认位于 `~/.dsh/nacha/editor.sqlite3`，模组资料默认在 `~/.dsh/nacha/modules/`。已有 `~/.dsh/nacha/config.json` 的安装使用其中 `database` 和 `modules` 指定的位置。
 

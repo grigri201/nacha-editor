@@ -27,8 +27,19 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match plugin version $version"
             exit 1
           fi
+      - uses: actions/checkout@v4
+        with:
+          repository: grigri201/solo-trpg
+          ref: 5841a80a5e879e8c4b6971671bb22163909af1ce
+          path: .build/solo-trpg
+          token: ${{ secrets.SOLO_TRPG_READ_TOKEN || github.token }}
+          persist-credentials: false
+      - run: npm ci
+        working-directory: .build/solo-trpg
       - run: npm ci
       - run: npm run pack:dsh
+        env:
+          SOLO_TRPG_SOURCE: .build/solo-trpg
       - name: Publish plugin package
         env:
           GH_TOKEN: ${{ github.token }}

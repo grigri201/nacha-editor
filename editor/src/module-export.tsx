@@ -1,3 +1,4 @@
+import {ModulePreview} from './module-preview';
 import {useEffect,useMemo,useState} from 'react';
 import {truthEntries} from '../shared/truth';
 import {api,editorResource} from './api';
@@ -11,6 +12,7 @@ type SavePicker=(options:{
 })=>Promise<FileSystemFileHandle>;
 
 export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{revision:string;document:Document}>;close:()=>void}){
+ const [tab,setTab]=useState<'export'|'preview'>('export');
  const {d,files,catalog}=useEditor();
  const truths=useMemo(()=>truthEntries(d).filter(entry=>entry.isTruth).length,[d]);
  const [format,setFormat]=useState<ExportFormat>('pdf'),[pdfLayout,setPdfLayout]=useState<Layout>('whole');
@@ -20,13 +22,13 @@ export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{
  const [checking,setChecking]=useState(true),[downloading,setDownloading]=useState(false);
  const [check,setCheck]=useState(0);
  useEffect(()=>{
-  if(format!=='pdf')return;
+  if(tab!=='export'||format!=='pdf')return;
   let active=true;
   setChecking(true);setFonts(null);
   api<Fonts>('/pdf-fonts').then(result=>{if(active)setFonts(result);})
    .catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setChecking(false);});
   return ()=>{active=false;};
- },[format,check]);
+ },[tab,format,check]);
  async function downloadFonts(){
   setDownloading(true);setError('');
   try{setFonts(await api<Fonts>('/pdf-fonts',{method:'POST'}));}
@@ -79,6 +81,15 @@ export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{
  }
  function reset(){setError('');setSaved('');}
  return <Modal title="导出模组" close={()=>{if(!busy&&!downloading)close();}}>
+  <div role="tablist" className="row" aria-label="模组导出方式">
+   {(['export','preview'] as const).map(t=><Button key={t} id={'export-tab-'+t} role="tab" aria-selected={tab===t} aria-controls="export-panel" tabIndex={tab===t?0:-1} variant={tab===t?'primary':''} disabled={busy||downloading} onKeyDown={e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();const next=e.key==='Home'?'export':e.key==='End'?'preview':t==='export'?'preview':'export';
+    setTab(next);document.getElementById('export-tab-'+next)?.focus();
+   }} onClick={()=>setTab(t)}>{t==='export'?'文件导出':'模组预览'}</Button>)}
+  </div>
+  <section id="export-panel" role="tabpanel" aria-labelledby={'export-tab-'+tab}>
+  {tab==='preview'?<ModulePreview id={id} prepare={prepare}/>:<>
   <Field label="导出格式"><Select disabled={busy||downloading} empty={false} value={format} onChange={v=>{setFormat(v as ExportFormat);reset();}} options={[['pdf','PDF'],['markdown','Markdown + assets（ZIP）']]}/></Field>
   {format==='pdf'&&<Field label="PDF 范围"><Select disabled={busy||downloading} empty={false} value={pdfLayout} onChange={v=>{setPdfLayout(v as Layout);reset();}} options={[['whole','全模组导出'],['phases','按幕导出']]}/></Field>}
   {format==='markdown'&&truths>0&&<p className="hint">文末的「真相（守密人）」包含 {truths} 条真相。</p>}
@@ -90,5 +101,6 @@ export function ModuleExport({id,prepare,close}:{id:string;prepare:()=>Promise<{
   </>:<Button variant="primary" disabled={busy} onClick={()=>void generate()}>{busy?'正在导出…':'导出'}</Button>}
   {error&&<p className="error" role="alert">{error}</p>}
   {saved&&<p role="status">已保存 {saved}</p>}
+  </>}</section>
  </Modal>;
 }

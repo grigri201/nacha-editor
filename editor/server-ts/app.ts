@@ -1,3 +1,4 @@
+import {ModulePreviews,previewSnapshot} from './preview.js';
 import {readFile} from 'node:fs/promises';
 import type {PdfFontCache} from './pdf-font-cache.js';
 import {buildExport} from '../src/export-bundle.js';
@@ -21,7 +22,7 @@ import { search } from './search.js';
 import { deletionImpact } from './author-queries.js';
 import { registerModuleChanges } from './module-changes.js';
 const storyboardCapabilities = ['storyboard','storyboard_scene','storyboard_objects','storyboard_images','storyboard_encounters','storyboard_truth','storyboard_live_views','storyboard_window_controls','module_change_events'];
-export const CAPABILITIES = ['phase_exit','rule_catalog_snapshot','dialogue_objects','phases','actor_schedules','initial_placement','deletion_impact','module_export','lossless_draft_numbers',...storyboardCapabilities];
+export const CAPABILITIES = ['phase_exit','rule_catalog_snapshot','dialogue_objects','phases','actor_schedules','initial_placement','deletion_impact','module_export','module_preview','lossless_draft_numbers',...storyboardCapabilities];
 const json = (value:unknown,status = 200) => new Response(encode(value as JsonValue,false),{status,headers:{'content-type':'application/json'}});
 async function* chunks(request:Request) {if (!request.body) return; const reader = request.body.getReader(); try {while (true) {const {done,value} = await reader.read(); if (done) return; yield value;}} finally {reader.releaseLock();}}
 async function body(request:Request):Promise<JsonValue> {
@@ -33,9 +34,12 @@ function unquote(value:string):string {return value.replace(/(?:%[0-9a-fA-F]{2})
 export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:number;shutdown?:AbortSignal;fonts?:PdfFontCache} = {}) {
   const app = new Hono();
   const files = new ManagedFiles(store,modulesRoot,options.maxUpload);
+  const previews=new ModulePreviews();
+  options.shutdown?.addEventListener('abort',()=>previews.dispose(),{once:true});
   app.onError((error) => {if (error instanceof HTTPException) return error.getResponse(); if (error instanceof Invalid) return json({message:error.message,path:error.path},error.status); throw error;});
   const methods:Array<[RegExp,string[]]> = [
     [/^\/api\/(health|catalog|module-changes)$/,['GET']], [/^\/api\/mechanisms\/[^/]+$/,['GET']],
+    [/^\/api\/modules\/[^/]+\/preview$/,['GET','POST','DELETE']],
     [/^\/api\/pdf-fonts$/,['GET','POST']], [/^\/api\/modules\/[^/]+\/pdf$/,['POST']],
     [/^\/api\/modules$/,['GET','POST']], [/^\/api\/modules\/[^/]+$/,['GET','PUT']],
     [/^\/api\/modules\/[^/]+\/exports$/,['POST']], [/^\/api\/modules\/[^/]+\/exports\/[^/]+$/,['GET']],
@@ -47,6 +51,18 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
     if (route && !route[1].includes(c.req.method)) {const response = json({detail:'Method Not Allowed'},405); response.headers.set('Allow',route[1].join(', ')); return response;}
     if (path.endsWith('/') && methods.some(([pattern]) => pattern.test(path.slice(0,-1)))) {const url = new URL(c.req.url); url.pathname = path.slice(0,-1); return c.redirect(url.toString(),307);}
     await next();
+  });
+  app.get('/api/modules/:mid/preview',async c=>json(await previews.status(c.req.param('mid'))));
+  app.delete('/api/modules/:mid/preview',async c=>json(await previews.stop(c.req.param('mid'))));
+  app.post('/api/modules/:mid/preview',async c=>{
+    const mid=c.req.param('mid'),args=object(await body(c.req.raw));
+    if(typeof args.port!=='number'||!Number.isInteger(args.port)||args.port<1024||args.port>65535||typeof args.address!=='string')
+      throw new Invalid('/port','请选择局域网地址并填写 1024–65535 之间的端口');
+    return json(await previews.start(mid,args.port,args.address,()=>{
+      const doc=store.load(mid);
+      if(c.req.header('if-match')!=='"'+revision(doc)+'"')throw new Invalid('/revision','草稿已更新，请重新启动预览',409);
+      return previewSnapshot(doc,store,files);
+    }));
   });
   app.get('/api/health',() => json({app:'module-editor',schema_version:1,rule_id:'rule-coc7',capabilities:CAPABILITIES,max_upload_bytes:files.maxUpload}));
   const moduleChanged=registerModuleChanges(app,store,options.shutdown);

@@ -1,0 +1,48 @@
+import {useEffect,useMemo,useState} from 'react';
+import qrcode from 'qrcode-generator';
+import {api} from './api';
+import {Button,Field,Input,Select} from './controls';
+
+type Status={addresses:string[];url:string|null};
+function InviteCode({url}:{url:string}){
+ const path=useMemo(()=>{
+   const qr=qrcode(0,'M');qr.addData(url);qr.make();
+   const size=qr.getModuleCount(),cells=[];
+   for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(qr.isDark(y,x))cells.push('M'+(x+4)+' '+(y+4)+'h1v1h-1z');
+   return {size:size+8,cells:cells.join('')};
+ },[url]);
+ return <svg width="224" height="224" viewBox={'0 0 '+path.size+' '+path.size} role="img" aria-label="模组预览访问二维码" shapeRendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path d={path.cells} fill="black"/></svg>;
+}
+export function ModulePreview({id,prepare}:{id:string;prepare:()=>Promise<{revision:string}>}){
+ const [status,setStatus]=useState<Status>(),[address,setAddress]=useState(''),[port,setPort]=useState('17832');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[refresh,setRefresh]=useState(0);
+ const endpoint='/modules/'+encodeURIComponent(id)+'/preview';
+ useEffect(()=>{
+   const abort=new AbortController();
+   api<Status>(endpoint,{signal:abort.signal}).then(s=>{
+     if(abort.signal.aborted)return;
+     setStatus(s);setAddress(s.url?new URL(s.url).hostname:s.addresses[0]??'');
+     if(s.url)setPort(new URL(s.url).port);
+   }).catch(e=>{if(!abort.signal.aborted)setError(e.message);});
+   return ()=>abort.abort();
+ },[endpoint,refresh]);
+ async function toggle(){
+   setBusy(true);setError('');
+   try{
+     const options=status?.url?{method:'DELETE'}:{
+       method:'POST',headers:{'If-Match':'"'+(await prepare()).revision+'"'},body:JSON.stringify({port:Number(port),address})};
+     setStatus(await api<Status>(endpoint,options));
+   }catch(e){setError(e instanceof Error?e.message:String(e));setRefresh(n=>n+1);}
+   finally{setBusy(false);}
+ }
+ return <>
+   <Field label="端口号"><Input type="number" min={1024} max={65535} value={port} onChange={setPort} disabled={busy||!!status?.url}/></Field>
+   {!!status&&status.addresses.length>1&&<Field label="局域网地址"><Select value={address} onChange={setAddress} options={status.addresses.map(ip=>[ip,ip])} empty={false} disabled={busy||!!status.url}/></Field>}
+   {status?.url?<><InviteCode url={status.url}/><p className="hint">用同一局域网中的手机扫码游玩。关闭服务会清除本次存档。</p>
+     <a href={status.url} target="_blank" rel="noreferrer">打开预览地址</a></>:
+     <p className="hint">{status&&!status.addresses.length?'请先连接局域网。':'启动时使用当前草稿的快照，后续编辑将在下次启动时生效。'}</p>}
+   <Button variant="primary" disabled={busy||!status||(!status.url&&(!address||!Number.isInteger(Number(port))||Number(port)<1024||Number(port)>65535))} onClick={()=>void toggle()}>{busy?'处理中…':status?.url?'关闭服务':'启动'}</Button>
+   {error&&<p role="alert" className="error">{error}</p>}
+   {!status&&error&&<Button onClick={()=>{setError('');setRefresh(n=>n+1);}}>重试</Button>}
+ </>;
+}

@@ -1195,6 +1195,27 @@ test('真相入口可新建、取消、恢复线索真相，并和地点分时�
  assert.match(q('.truth-list').textContent!,/此刻的事实/);
 }));
 
+test('导出面板通过快照版本启动预览，重新打开仍可查看二维码并关闭服务',async()=>workspace(async s=>{
+ const previous=globalThis.fetch,origin='http://192.0.2.1:17832',url=origin+'/?key=fixture';
+ let live=false;
+ globalThis.fetch=async(resource,init)=>{
+   if(String(resource).endsWith('/preview')){
+     if(init?.method==='POST'){
+       assert.deepEqual(JSON.parse(String(init.body)),{port:17832,address:'192.0.2.1'});
+       assert.equal(new Headers(init.headers).get('if-match'),'"'+s.rev+'"');live=true;
+     }else if(init?.method==='DELETE')live=false;
+     return Response.json({url:live?url:null,addresses:['192.0.2.1']});
+   }
+   return previous(resource,init);
+ };
+ await click(aria('导出模组'));await click(button('模组预览'));
+ assert.equal((field('端口号') as HTMLInputElement).value,'17832');
+ await click(button('启动'));
+ assert.equal(q('dialog a').getAttribute('href'),url);assert.ok(aria('模组预览访问二维码'));
+ await click(aria('关闭对话框'));await click(aria('导出模组'));await click(button('模组预览'));
+ await click(button('关闭服务'));assert.equal(live,false);assert.ok(button('启动'));
+ assert.equal(mount.querySelector('dialog svg[role="img"]'),null);
+}));
 test('先选导出格式，取消不生成文件，确认后直接写入所选文件',async()=>workspace(async s=>{
  const {exportName}=await import('../shared/export-format');
  const {unzipSync}=await import('fflate');
