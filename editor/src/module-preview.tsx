@@ -30,18 +30,25 @@ export function ModulePreview({id,prepare}:{id:string;prepare:()=>Promise<{revis
    setBusy(true);setError('');
    try{
      const options=status?.url?{method:'DELETE'}:{
-       method:'POST',headers:{'If-Match':'"'+(await prepare()).revision+'"'},body:JSON.stringify({port:Number(port),address})};
+       method:'POST',headers:{'If-Match':'"'+(await prepare()).revision+'"'},body:JSON.stringify({port:Number(port),address:selected})};
      setStatus(await api<Status>(endpoint,options));
    }catch(e){setError(e instanceof Error?e.message:String(e));setRefresh(n=>n+1);}
    finally{setBusy(false);}
  }
+ const addresses=status?.addresses??[];
+ const selected=status?.url?new URL(status.url).hostname:addresses.includes(address)?address:addresses[0]??'';
  return <>
-   <Field label="端口号"><Input type="number" min={1024} max={65535} value={port} onChange={setPort} disabled={busy||!!status?.url}/></Field>
-   {!!status&&status.addresses.length>1&&<Field label="局域网地址"><Select value={address} onChange={setAddress} options={status.addresses.map(ip=>[ip,ip])} empty={false} disabled={busy||!!status.url}/></Field>}
+   <div className="preview-endpoint">
+     <Field label="局域网地址">{addresses.length>1&&!status?.url
+       ?<Select value={selected} onChange={setAddress} options={addresses.map(ip=>[ip,ip])} empty={false} disabled={busy}/>
+       :<Input value={selected} readOnly/>}</Field>
+     <span aria-hidden="true">:</span>
+     <Field label="端口号"><Input type="number" min={1024} max={65535} value={port} onChange={setPort} disabled={busy||!!status?.url}/></Field>
+   </div>
    {status?.url?<><InviteCode url={status.url}/><p className="hint">用同一局域网中的手机扫码游玩。关闭服务会清除本次存档。</p>
      <a href={status.url} target="_blank" rel="noreferrer">打开预览地址</a></>:
      <p className="hint">{status&&!status.addresses.length?'请先连接局域网。':'启动时使用当前草稿的快照，后续编辑将在下次启动时生效。'}</p>}
-   <Button variant="primary" disabled={busy||!status||(!status.url&&(!address||!Number.isInteger(Number(port))||Number(port)<1024||Number(port)>65535))} onClick={()=>void toggle()}>{busy?'处理中…':status?.url?'关闭服务':'启动'}</Button>
+   <Button variant="primary" disabled={busy||!status||(!status.url&&(!selected||!Number.isInteger(Number(port))||Number(port)<1024||Number(port)>65535))} onClick={()=>void toggle()}>{busy?'处理中…':status?.url?'关闭服务':'启动'}</Button>
    {error&&<p role="alert" className="error">{error}</p>}
    {!status&&error&&<Button onClick={()=>{setError('');setRefresh(n=>n+1);}}>重试</Button>}
  </>;

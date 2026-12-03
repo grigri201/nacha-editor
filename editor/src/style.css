@@ -13,3 +13,6 @@
 .delete-target{padding:0 0 16px;font-weight:600}
 
 /* Keep the object list and its editor inside the available workspace. */
+.preview-endpoint{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,7rem);align-items:end;gap:.5rem}
+.preview-endpoint>.field{min-width:0;margin:0}
+.preview-endpoint>span{align-self:end;line-height:38px}

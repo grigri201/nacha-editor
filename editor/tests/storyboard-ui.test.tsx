@@ -1209,6 +1209,8 @@ test('导出面板通过快照版本启动预览，重新打开仍可查看二�
    return previous(resource,init);
  };
  await click(aria('导出模组'));await click(button('模组预览'));
+ assert.equal((field('局域网地址') as HTMLInputElement).value,'192.0.2.1');
+ assert.deepEqual([...q('.preview-endpoint').children].map(el=>el.textContent),['局域网地址',':','端口号']);
  assert.equal((field('端口号') as HTMLInputElement).value,'17832');
  await click(button('启动'));
  assert.equal(q('dialog a').getAttribute('href'),url);assert.ok(aria('模组预览访问二维码'));
