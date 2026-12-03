@@ -1205,6 +1205,7 @@ test('导出面板通过快照版本启动预览，重新打开仍可查看二�
        assert.equal(new Headers(init.headers).get('if-match'),'"'+s.rev+'"');live=true;
      }else if(init?.method==='DELETE')live=false;
      return Response.json({url:live?url:null,addresses:['192.0.2.1'],
+       notes:live?['/endings/0/priority · 结局优先级缺失，本次使用 0。']:[],
        adjustments:live?{placeholderActors:1,manualExits:2,unplaced:3,dependents:1}:null,
        endings:live?{skipped:['快照结局'],playable:0}:null});
    }
@@ -1223,7 +1224,34 @@ test('导出面板通过快照版本启动预览，重新打开仍可查看二�
  assert.equal(q('dialog figcaption').textContent,'同局域网下扫码打开，或打开预览地址');
  await click(q('dialog details summary'));
  assert.equal(compatibility.open,true);
- assert.equal(compatibility.querySelectorAll('li').length,5);
+ const suggestions=[...compatibility.querySelectorAll('li>details')];
+ assert.equal(suggestions.length,6);
+ assert.ok(suggestions.every(el=>!el.hasAttribute('open') && el.querySelector('summary')?.textContent==='修复建议'));
+ const first=suggestions[0]!;
+ await click(first.querySelector('summary')!);
+ assert.ok(first.hasAttribute('open') && suggestions.slice(1).every(el=>!el.hasAttribute('open')));
+ const prompt=first.querySelector('textarea')!;
+ assert.ok(prompt.readOnly && prompt.value.includes(s.doc.id));
+ assert.match(prompt.value,/\/endings\/0\/priority/);
+ assert.match(prompt.value,/互不重复的整数/);
+ assert.doesNotMatch(prompt.value,/局域网|key=fixture|尚未放置/);
+ const exitPrompt=suggestions.find(el=>el.querySelector('textarea')!.value.includes('exit.condition'));
+ assert.ok(exitPrompt);
+ await click(first.querySelector('button')!);
+ assert.equal(prompt.selectionEnd-prompt.selectionStart,prompt.value.length);
+ assert.match(first.querySelector('[role=status]')!.textContent!,/已选中/);
+ let copied='';
+ const originalClipboard=Object.getOwnPropertyDescriptor(navigator,'clipboard');
+ try{
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(value:string)=>{copied=value;}}});
+   await click(first.querySelector('button')!);
+   assert.equal(copied,prompt.value);
+   assert.match(first.querySelector('[role=status]')!.textContent!,/已复制/);
+ }finally{
+   if(originalClipboard)Object.defineProperty(navigator,'clipboard',originalClipboard);
+   else Reflect.deleteProperty(navigator,'clipboard');
+ }
+ await click(first.querySelector('summary')!);assert.equal(first.hasAttribute('open'),false);
  assert.match(compatibility.textContent!,/3 个对象尚未放置/);
  assert.match(compatibility.textContent!,/本次试玩已跳过 1 个尚未设置触发条件的结局：快照结局/);
  await click(button('关闭服务'));assert.equal(live,false);assert.ok(button('启动'));
