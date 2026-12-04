@@ -3,6 +3,9 @@
   "version": "0.1.4",
   "private": true,
   "type": "module",
+  "engines": {
+    "dsh": ">=0.2.2"
+  },
   "description": "Nacha 是为 DeepSeek Harness Desktop 开发的 CoC7 模组编辑器。你可以在故事板上手动编辑，或者让 AI 帮你编辑跑团模组，最后将模组导出为 PDF 或带插图的 Markdown。",
   "exports": {
     ".": "./index.js",

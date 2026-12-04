@@ -18,7 +18,7 @@ Nacha 是为 DeepSeek Harness Desktop 开发的 CoC7 模组编辑器。你可以
 
 ## 安装步骤
 
-先安装 DSH Desktop（macOS 兼容基线为 `0.2.3-alpha.2`），打开一次以初始化桌面配置。
+Nacha 要求 DSH Desktop `0.2.2` 或更高版本（`engines.dsh` 为 `>=0.2.2`）。安装 DSH Desktop 后，先打开一次以初始化桌面配置。
 
 从旧包 `dsh-solo-trpg-editor` 升级时，先记下原有 MCP 设置，在「插件 → 已安装」卸载旧包，再安装 `nacha` 并重启 DSH Desktop。如原先已启用 MCP，在「插件 → Nacha」恢复开关和端口。新包继续使用现有 Nacha 数据目录。
 
