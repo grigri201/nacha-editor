@@ -451,3 +451,94 @@ test('DSH panel only serves packaged resources and refuses a standalone document
   assert.equal(await servePanel('panel.html',req,res),true)
   assert.equal(res.status,403)
 })
+
+test('DSH route auth uses connection.requestRejection on 0.2.2 and switches to webServer.register auth on 0.2.3', async () => {
+  const {inject, registerStoryboardRoute} = await import('../../plugin/index.js')
+  const manifest = JSON.parse(await readFile(new URL('../../plugin/package.json', import.meta.url), 'utf8'))
+  assert.equal(manifest.engines.dsh, '>=0.2.2')
+  assert.ok(inject.includes('webServer'))
+  assert.ok(inject.includes('connection'))
+  assert.ok(!inject.includes('connection.authentication'))
+
+  const callRoute = async (route, headers, peer) => {
+    const req = {method:'GET', url:'/solo-trpg-storyboard/mcp-status', headers}
+    let status, body = ''
+    const res = {
+      headersSent:false, destroyed:false,
+      writeHead(code) {status = code; this.headersSent = true; return this},
+      end(chunk = '') {body += chunk},
+    }
+    await route.handler(req, res, peer)
+    return {status, body: body ? JSON.parse(body) : null}
+  }
+  const deps = () => ({
+    channel: new BoardChannel(),
+    workspace: {fetch: async () => new Response(null, {status:404})},
+    mcp: {status: () => ({state:'off'})},
+    streams: new Set(),
+  })
+  const baseHeaders = {host:'127.0.0.1:4321', origin:'http://127.0.0.1:4321', 'sec-fetch-site':'same-origin'}
+
+  // 1. DSH 0.2.2: no connection.authentication, uses connection.requestRejection
+  {
+    let registered, rejection = undefined, seen = 0
+    const ctx = {
+      webServer: {protocol:'http:', port:4321, register(route) {registered = route; return () => {}}},
+      connection: {requestRejection() {seen++; return rejection}},
+      tools: {get: () => undefined},
+      get: () => undefined,
+    }
+    registerStoryboardRoute(ctx, deps())
+    assert.equal(registered.kind, 'prefix')
+    assert.equal(registered.path, '/solo-trpg-storyboard')
+    assert.equal('auth' in registered, false)
+    assert.equal((await callRoute(registered, {...baseHeaders, cookie:'dsh-auth-abc=1'})).status, 200)
+    assert.equal(seen, 1)
+    rejection = 401
+    assert.equal((await callRoute(registered, baseHeaders)).status, 401)
+    rejection = 403
+    assert.equal((await callRoute(registered, baseHeaders)).status, 403)
+    const beforeBadOrigin = seen
+    assert.equal((await callRoute(registered, {...baseHeaders, origin:'https://evil.example'})).status, 403)
+    assert.equal(seen, beforeBadOrigin)
+  }
+
+  // 2. DSH 0.2.3: connection.authentication available, switches to webServer.register({auth: 'required'})
+  {
+    let registered, legacyCalled = 0
+    const desktopPeer = {id:'desktop-peer'}
+    const auth = {
+      authenticate({headers}) {
+        return headers.cookie === 'dsh-desktop-session=valid_token-1' ? {peer: desktopPeer} : {rejection: 401}
+      },
+    }
+    const ctx = {
+      webServer: {protocol:'http:', port:4321, register(route) {registered = route; return () => {}}},
+      connection: {requestRejection() {legacyCalled++; return undefined}},
+      tools: {get: () => undefined},
+      get: key => key === 'connection.authentication' ? auth : undefined,
+    }
+    registerStoryboardRoute(ctx, deps())
+    assert.equal(registered.kind, 'prefix')
+    assert.equal(registered.path, '/solo-trpg-storyboard')
+    assert.equal(registered.auth, 'required')
+    assert.equal((await callRoute(registered, {...baseHeaders, cookie:'dsh-desktop-session=valid_token-1'}, desktopPeer)).status, 200)
+    assert.equal((await callRoute(registered, {...baseHeaders, cookie:'dsh-desktop-session=valid_token-1'}, undefined)).status, 403)
+    assert.equal((await callRoute(registered, {...baseHeaders, cookie:'dsh-auth-abc=1'}, desktopPeer)).status, 403)
+    assert.equal((await callRoute(registered, {...baseHeaders, cookie:'dsh-desktop-session=other'}, desktopPeer)).status, 403)
+    assert.equal(legacyCalled, 0)
+  }
+
+  // 3. Unsupported host with neither auth mechanism fails closed
+  {
+    let registered
+    const ctx = {
+      webServer: {protocol:'http:', port:4321, register(route) {registered = route; return () => {}}},
+      connection: {},
+      tools: {get: () => undefined},
+      get: () => undefined,
+    }
+    registerStoryboardRoute(ctx, deps())
+    assert.equal((await callRoute(registered, baseHeaders)).status, 403)
+  }
+})

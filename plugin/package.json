@@ -3,6 +3,9 @@
   "version": "0.1.4",
   "private": true,
   "type": "module",
+  "engines": {
+    "dsh": ">=0.2.2"
+  },
   "description": "Nacha · DSH 跑团模组故事板",
   "exports": {
     ".": "./index.js",
