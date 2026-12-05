@@ -1,4 +1,4 @@
-import { realpathSync,mkdirSync,openSync,writeFileSync,fsyncSync,closeSync,unlinkSync,statSync } from 'node:fs';
+import { realpathSync,mkdirSync,openSync,writeFileSync,fsyncSync,closeSync,unlinkSync,statSync,rmSync } from 'node:fs';
 import { resolve,dirname,join,basename,relative,isAbsolute,sep } from 'node:path';
 import { sha256 } from '../../packages/contracts/crypto.js';
 import { encode } from '../../packages/contracts/codec.js';
@@ -66,5 +66,11 @@ export class ManagedFiles {
     const meta = this.metadata(mid,fid),path = this.path(mid,fid); let exists = false;
     try {exists = statSync(path).isFile();} catch(error) {if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;}
     if (!exists) throw new Invalid('/file','受管文件缺失，请重新添加',404); return {path,mime:text(meta.mime),name:text(meta.name)};
+  }
+  removeModule(mid:string):void {
+    if (!UUID.test(mid)) return;
+    const directory = canonical(join(this.root,'editor-'+mid));
+    if (!within(this.root,directory) || directory === this.root) throw new Invalid('/id','模组目录路径越界',403);
+    rmSync(directory,{recursive:true,force:true});
   }
 }

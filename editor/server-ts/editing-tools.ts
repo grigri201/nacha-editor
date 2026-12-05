@@ -43,6 +43,19 @@ export function editingTools(bridge:EditorBridge) {
     annotations:write,
     inputSchema:{title:z.string(),location:z.string().default(DEFAULT_START_LOCATION),summary:z.string().default(''),opening:z.string().default('')},
   },async args => {const doc = object(await bridge.request('POST','/modules',{json:args})),id = text(doc.id); return result({...await bridge.read(id),module_id:id});});
+  server.registerTool('editor_delete_module',{
+    description:'永久删除整个模组及其全部记录、受管资料和导出文件（不可撤销）。所有删除操作都必须先向用户说明待删除模组名称与不可逆后果并等待用户手动确认，严禁代用户确认。确认后须传入最新 expected_revision、完整模组名称 confirm_title，并将 user_confirmed 设为 true。',
+    annotations:write,
+    inputSchema:{
+      module_id:z.string(),
+      expected_revision:z.string(),
+      confirm_title:z.string().describe('待删除模组的完整名称，须与模组当前 title 完全一致。'),
+      user_confirmed:z.boolean().describe('必须为 true；仅在用户明确手动确认删除该模组后才能设为 true，禁止模型自行确认。'),
+    },
+  },async ({module_id,expected_revision,confirm_title,user_confirmed}) => {
+    if (!user_confirmed) throw new Error('删除模组属于不可逆操作，必须先向用户说明待删除的模组名称并取得用户手动确认，确认后再将 user_confirmed 设为 true 并传入完整 confirm_title 重试。');
+    return result(await bridge.deleteModule(module_id,expected_revision,confirm_title));
+  });
   server.registerTool('editor_read_module',{description:'读取完整可编辑文档、待完善项、资料元数据及当前 revision。',annotations:read,inputSchema:{module_id:z.string()}},async ({module_id}) => result(await bridge.read(module_id)));
   server.registerTool('editor_read_storyboard',{description:'读取指定幕和时刻的角色位置、此前行动、交互对象、收纳、通道、时间点和战斗/追逐配置。指定 location_id 时返回该场景、在场 NPC、交互对象及此处的遭遇。',annotations:read,inputSchema:{module_id:z.string(),phase_id:z.string(),location_id:z.string().optional(),at_minute:z.number().int().default(0)}},async ({module_id,phase_id,at_minute,location_id}) => {const snapshot = await bridge.read(module_id); return result({revision:snapshot.revision!,...projectStoryboard(object(snapshot.document),identifier(phase_id),at_minute,location_id===undefined?undefined:identifier(location_id))});});
   registerStoryboardTools(server,bridge);
@@ -64,7 +77,7 @@ export function editingTools(bridge:EditorBridge) {
     return result({revision:snapshot.revision!,...phaseRelations(object(snapshot.document),identifier(phase_id),category)});
   });
   server.registerTool('editor_get_deletion_impact',{
-    description:'删除前只读查询单条记录的入向引用、来源字段、删除阻碍及可删除时新增的待完善项。',
+    description:'删除前只读查询单条记录的入向引用、来源字段、删除阻碍及可删除时新增的待完善项。实际执行删除前仍必须向用户说明结果并取得用户手动确认。',
     annotations:read,inputSchema:{module_id:z.string(),record_id:z.string()}
   },async ({module_id,record_id})=>result(await bridge.request('GET','/modules/'+identifier(module_id)+'/deletion-impact/'+identifier(record_id))));
   server.registerTool('editor_list_planned_visitors',{
@@ -75,8 +88,31 @@ export function editingTools(bridge:EditorBridge) {
     return result({revision:snapshot.revision!,...locationVisitors(object(snapshot.document),identifier(location_id))});
   });
   server.registerTool('editor_record_template',{description:'生成新记录（不保存）。fields 覆盖模板；关联所需 UUID 通过 put_record 一并保存。',annotations:read,inputSchema:{collection,fields:fields.nullable().default(null)}},async ({collection,fields}) => result(recordTemplate(collection,(fields ?? {}) as JsonObject)));
-  server.registerTool('editor_apply_changes',{description:'原子编辑：全部记录含幕管理、故事板、独立时间点、头像、增改删/排序；set_storyboard_storage 收纳并清空本幕关联。精确数值可用原始 JSON 数组字符串传入 operations。',annotations:write,inputSchema:{module_id:z.string(),expected_revision:z.string(),operations:z.union([operationsSchema,rawJson.pipe(operationsSchema)])}},async ({module_id,expected_revision,operations}) => result(await bridge.edit(module_id,expected_revision,operations as Edit[])));
-  server.registerTool('editor_replace_module',{description:'高级 JSON 全文编辑，document 可传原始 JSON 字符串保留大整数和小数标记。保留身份并通过与 UI 相同的事务及引用校验。',annotations:write,inputSchema:{module_id:z.string(),expected_revision:z.string(),document:z.union([fields,rawJson.pipe(fields)])}},async ({module_id,expected_revision,document}) => result(await bridge.replace(module_id,expected_revision,document as JsonObject)));
+  server.registerTool('editor_apply_changes',{
+    description:'原子编辑：全部记录含幕管理、故事板、独立时间点、头像、增改删/排序；set_storyboard_storage 收纳并清空本幕关联。精确数值可用原始 JSON 数组字符串传入 operations。重要：若 operations 包含 delete_record，必须先向用户说明待删除记录及引用影响（可先调用 editor_get_deletion_impact）并等待用户手动确认，确认后方可将 user_confirmed 设为 true；禁止未经用户手动确认直接删除。',
+    annotations:write,
+    inputSchema:{
+      module_id:z.string(),
+      expected_revision:z.string(),
+      operations:z.union([operationsSchema,rawJson.pipe(operationsSchema)]),
+      user_confirmed:z.boolean().default(false).describe('当 operations 包含 delete_record 时必填且必须为 true；仅在用户明确手动确认后才能设为 true。'),
+    },
+  },async ({module_id,expected_revision,operations,user_confirmed}) => {
+    if (operations.some(op => op.op === 'delete_record') && !user_confirmed) {
+      throw new Error('删除记录前必须先向用户说明待删除目标及引用影响（可先调用 editor_get_deletion_impact），待用户手动确认后再将 user_confirmed 设为 true 重试。禁止未经用户手动确认直接删除。');
+    }
+    return result(await bridge.edit(module_id,expected_revision,operations as Edit[]));
+  });
+  server.registerTool('editor_replace_module',{
+    description:'高级 JSON 全文编辑，document 可传原始 JSON 字符串保留大整数和小数标记。保留身份并通过与 UI 相同的事务及引用校验。重要：若本次替换会删除已有记录，必须先向用户说明待删除内容并等待用户手动确认，确认后方可将 user_confirmed 设为 true；禁止未经用户手动确认直接删除。',
+    annotations:write,
+    inputSchema:{
+      module_id:z.string(),
+      expected_revision:z.string(),
+      document:z.union([fields,rawJson.pipe(fields)]),
+      user_confirmed:z.boolean().default(false).describe('当本次全文替换会删除已有记录时必填且必须为 true；仅在用户明确手动确认后才能设为 true。'),
+    },
+  },async ({module_id,expected_revision,document,user_confirmed}) => result(await bridge.replace(module_id,expected_revision,document as JsonObject,user_confirmed)));
   for (const redo of [false,true]) server.registerTool(redo ? 'editor_redo' : 'editor_undo',{description:redo ? '重做本会话最近撤销的编辑。' : '撤销本会话最近一次编辑；外部修改后拒绝覆盖。',annotations:write,inputSchema:{module_id:z.string(),expected_revision:z.string()}},async ({module_id,expected_revision}) => result(await bridge.restore(module_id,expected_revision,redo)));
   server.registerTool('editor_search',{description:'搜索对象、正文、笔记和 PDF 文本层，返回记录 ID 与 PDF 页码。',annotations:read,inputSchema:{module_id:z.string(),query:z.string()}},async ({module_id,query}) => result({results:await bridge.request('GET','/modules/'+identifier(module_id)+'/search',{params:{q:query}})}));
   server.registerTool('editor_import_asset',{description:'从明确的本地绝对路径上传 PDF/图片并关联模组，返回 asset、file_id、预览 URL。不执行 OCR。',annotations:write,inputSchema:{module_id:z.string(),expected_revision:z.string(),path:z.string(),name:z.string().nullable().default(null)}},async args => bridge.lock.run(async () => {

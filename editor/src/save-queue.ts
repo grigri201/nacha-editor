@@ -19,5 +19,6 @@ export class SaveQueue<T,R> {
   this.current=task();const ok=await this.current;this.current=undefined;clearTimeout(this.timer);return ok;
  }
  async retry(){if(!this.dirty)return true;this.state='saving';return this.flush();}
+ async discard(){clearTimeout(this.timer);this.pending=undefined;if(this.current)await this.current;clearTimeout(this.timer);this.pending=undefined;this.state='saved';this.error='';}
  get dirty(){return !!this.pending||!!this.current||this.state!=='saved';}
 }

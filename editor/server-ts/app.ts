@@ -41,7 +41,7 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
     [/^\/api\/(health|catalog|module-changes)$/,['GET']], [/^\/api\/mechanisms\/[^/]+$/,['GET']],
     [/^\/api\/modules\/[^/]+\/preview$/,['GET','POST','DELETE']],
     [/^\/api\/pdf-fonts$/,['GET','POST']], [/^\/api\/modules\/[^/]+\/pdf$/,['POST']],
-    [/^\/api\/modules$/,['GET','POST']], [/^\/api\/modules\/[^/]+$/,['GET','PUT']],
+    [/^\/api\/modules$/,['GET','POST']], [/^\/api\/modules\/[^/]+$/,['GET','PUT','DELETE']],
     [/^\/api\/modules\/[^/]+\/exports$/,['POST']], [/^\/api\/modules\/[^/]+\/exports\/[^/]+$/,['GET']],
     [/^\/api\/modules\/[^/]+\/(?:files|images)$/,['POST']], [/^\/api\/modules\/[^/]+\/files\/[^/]+(?:\/page)?$/,['GET']],
     [/^\/api\/modules\/[^/]+\/search$/,['GET']], [/^\/api\/modules\/[^/]+\/deletion-impact\/[^/]+$/,['GET']],
@@ -130,6 +130,17 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
       return json(saved);
     }
     catch(error) {if (error instanceof Invalid) throw error; if (error instanceof TypeError || error instanceof RangeError || error instanceof SyntaxError) throw new Invalid('/','数据结构不合法，请检查字段类型：'+(error instanceof RangeError ? 'RecursionError' : error instanceof SyntaxError ? 'ValueError' : 'TypeError')); throw error;}
+  });
+  app.delete('/api/modules/:mid',async c => {
+    const mid=c.req.param('mid');
+    const expected=c.req.header('if-match')?.replace(/^"+|"+$/g,'') ?? null;
+    const current=store.load(mid);
+    if (expected !== null && expected !== revision(current)) throw new Invalid('/revision','内容已被其他客户端修改，请刷新后重试',409);
+    await previews.closeModule(mid);
+    const deleted=store.delete(mid,expected);
+    files.removeModule(mid);
+    moduleChanged(mid,'deleted');
+    return json({deleted:true,id:deleted.id,title:deleted.title});
   });
   app.post('/api/modules/:mid/images',async c => json(await files.upload(c.req.param('mid'),unquote(c.req.header('x-file-name') ?? '图片'),chunks(c.req.raw),true)));
   app.post('/api/modules/:mid/files',async c => json(await files.upload(c.req.param('mid'),unquote(c.req.header('x-file-name') ?? '资料'),chunks(c.req.raw))));

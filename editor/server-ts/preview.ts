@@ -96,13 +96,15 @@ export class ModulePreviews {
       throw new Invalid('/preview',reason);
     }finally{this.busy.delete(mid);}
   }
-  async stop(mid:string){
+  async closeModule(mid:string){
     if(this.busy.has(mid))throw new Invalid('/preview','预览正在切换中',409);
     const listener=this.live.get(mid)?.listener;
-    if(listener){
-      this.busy.add(mid);this.live.delete(mid);
-      try{await listener.close();}finally{this.busy.delete(mid);}
-    }
+    if(!listener)return;
+    this.busy.add(mid);this.live.delete(mid);
+    try{await listener.close();}finally{this.busy.delete(mid);}
+  }
+  async stop(mid:string){
+    await this.closeModule(mid);
     return this.status(mid);
   }
   dispose(){

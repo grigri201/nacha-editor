@@ -1,6 +1,6 @@
 import {stringifyDraft} from './draft-json';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {WarningCircle} from '@phosphor-icons/react';
+import {Trash,WarningCircle} from '@phosphor-icons/react';
 import {Context,type UI} from './context';
 import {api,ApiError,readModule,type ModuleSnapshot} from './api';
 import {watchModuleChanges} from './module-changes';
@@ -30,7 +30,7 @@ export default function App(){
  const [truthOpen,setTruthOpen]=useState(false),[truthSupported,setTruthSupported]=useState(false);
  const {theme,chooseTheme}=useEditorTheme();
  const {pet,choosePet}=useEditorPet();
- const [modules,setModules]=useState<ModuleListItem[]>([]);const [catalog,setCatalog]=useState<Catalog>();const [d,setDoc]=useState<Document>();const ref=useRef<Document|undefined>(undefined);const [ui,setUI]=useState<UI>(initialUI);const [issues,setIssues]=useState<Issue[]>([]);const [files,setFiles]=useState<any[]>([]);const [save,setSave]=useState<SaveState>('saved');const [error,setError]=useState('');const [loaded,setLoaded]=useState(false);const [creating,setCreating]=useState(false);const [title,setTitle]=useState('');const [summary,setSummary]=useState('');const [location,setLocation]=useState('');const [step,setStep]=useState(1);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [deleting,setDeleting]=useState<{collection:Collection;id:string}>();const [buffersVersion,setBuffersVersion]=useState(0);
+ const [modules,setModules]=useState<ModuleListItem[]>([]);const [catalog,setCatalog]=useState<Catalog>();const [d,setDoc]=useState<Document>();const ref=useRef<Document|undefined>(undefined);const [ui,setUI]=useState<UI>(initialUI);const [issues,setIssues]=useState<Issue[]>([]);const [files,setFiles]=useState<any[]>([]);const [save,setSave]=useState<SaveState>('saved');const [error,setError]=useState('');const [loaded,setLoaded]=useState(false);const [creating,setCreating]=useState(false);const [title,setTitle]=useState('');const [summary,setSummary]=useState('');const [location,setLocation]=useState('');const [step,setStep]=useState(1);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [deleting,setDeleting]=useState<{collection:Collection;id:string}>();const [deletingModule,setDeletingModule]=useState(false);const [deleteModuleInput,setDeleteModuleInput]=useState('');const [deleteModuleError,setDeleteModuleError]=useState('');const [deletingModuleBusy,setDeletingModuleBusy]=useState(false);const deletingModuleId=useRef<string|null>(null);const [buffersVersion,setBuffersVersion]=useState(0);
  const [encountersSupported,setEncountersSupported]=useState(false);
  const [storyboardSupported,setStoryboardSupported]=useState(false);
  const [waitingForInput,setWaitingForInput]=useState<string|null>(null);
@@ -117,7 +117,7 @@ export default function App(){
     }
    }
    showUI(next);
-   setDeleting(undefined);setCreating(false);
+   setDeleting(undefined);setDeletingModule(false);setDeleteModuleInput('');setDeleteModuleError('');setCreating(false);
    browserHistory.commit(ref.current?editorURL(ref.current,next):'/',mode==='push'?'push':'replace',next);
    return true;
   }catch(error){
@@ -140,6 +140,23 @@ export default function App(){
    }
    const currentQueue=queue.current,base=revision.current;
    if(ref.current?.id!==scope)return true;
+   if(announced==='deleted'){
+    if(deletingModuleId.current===scope)return true;
+    const targetTitle=ref.current.title||'未命名模组';
+    await currentQueue?.discard();
+    if(signal.aborted||ref.current?.id!==scope)return true;
+    buffers.current.clear();setBufferCount(0);setWaitingForInput(null);
+    setDeleting(undefined);setDeletingModule(false);setDeleteModuleInput('');setDeleteModuleError('');
+    setPreviewImages(false);setExporting(false);setTruthOpen(false);
+    storyboardSessions.current.forEach((_,k)=>{if(k.startsWith(scope+':'))storyboardSessions.current.delete(k);});
+    ref.current=undefined;setDoc(undefined);queue.current=null!;savedBase.current=undefined;revision.current='';conflict.current=false;
+    setError('');setSave('saved');showUI(initialUI);
+    browserHistory.commit('/','replace',initialUI);
+    setModules(list=>list.filter(item=>item.id!==scope));
+    notify(`模组「${targetTitle}」已被删除`);
+    try{const list=await api<ModuleListItem[]>('/modules',{signal});if(!signal.aborted&&!ref.current)setModules(list);}catch{}
+    return true;
+   }
    if(base===announced){setWaitingForInput(null);return true;}
    const hasPendingInput=()=>{
     const staged=buffers.current.size>0||Array.from(document.querySelectorAll(editSurfaces)).some(surface=>editedForms.current.has(surface));
@@ -235,10 +252,10 @@ export default function App(){
    return await currentQueue.retry();
   }catch(error){setError(String(error));setSave('failed');return false;}
  };
- const epoch=useMemo(()=>crypto.randomUUID(),[d,ui,busy,creating,bufferCount,buffersVersion,save,error]);
+ const epoch=useMemo(()=>crypto.randomUUID(),[d,ui,busy,creating,deletingModule,bufferCount,buffersVersion,save,error]);
  useDshWindow({epoch,board:boardControls,
   status:()=>({module_id:ref.current?.id??null,revision:ref.current?revision.current:null,busy:busy||!catalog,
-   editing_form:creating||Boolean(deleting||exporting||truthOpen||previewImages||boardControls.current?.editing),
+   editing_form:creating||Boolean(deleting||deletingModule||exporting||truthOpen||previewImages||boardControls.current?.editing),
    save_state:ref.current?save:null,dirty:queue.current?.dirty??false,pending_buffers:buffers.current.size,
    error:error||null,conflict:Boolean(ref.current&&conflict.current),
    can_undo:Boolean(ref.current&&history.current.past.length),can_redo:Boolean(ref.current&&history.current.future.length)}),
@@ -258,17 +275,46 @@ export default function App(){
    if(!await q.flush())throw Error(q.error||'未能保存窗口修改');
   }});
  const create=async()=>{setBusy(true);setError('');try{const n=await api<Document>('/modules',{method:'POST',body:stringifyDraft({title,summary,location})});setCreating(false);setStep(1);setTitle('');setSummary('');setLocation('');await loadList();await openModule(n.id);}catch(e){setError(String(e));}finally{setBusy(false);}};
+ const openDeleteModule=()=>{setDeleteModuleInput('');setDeleteModuleError('');setDeletingModule(true);};
+ const closeDeleteModule=()=>{if(deletingModuleBusy)return;setDeletingModule(false);setDeleteModuleInput('');setDeleteModuleError('');};
+ const confirmDeleteModule=async()=>{
+  const target=ref.current;
+  if(!target||deletingModuleBusy)return;
+  const targetTitle=target.title||'未命名模组';
+  if(deleteModuleInput!==targetTitle)return;
+  setDeletingModuleBusy(true);setDeleteModuleError('');deletingModuleId.current=target.id;
+  try{
+   await queue.current?.discard();
+   await api('/modules/'+encodeURIComponent(target.id),{method:'DELETE'});
+   buffers.current.clear();setBufferCount(0);setWaitingForInput(null);
+   setDeleting(undefined);setDeletingModule(false);setDeleteModuleInput('');setDeleteModuleError('');
+   setPreviewImages(false);setExporting(false);setTruthOpen(false);
+   storyboardSessions.current.forEach((_,k)=>{if(k.startsWith(target.id+':'))storyboardSessions.current.delete(k);});
+   ref.current=undefined;setDoc(undefined);queue.current=null!;savedBase.current=undefined;revision.current='';conflict.current=false;
+   setError('');setSave('saved');showUI(initialUI);
+   browserHistory.commit('/','replace',initialUI);
+   setModules(list=>list.filter(item=>item.id!==target.id));
+   notify(`已删除模组「${targetTitle}」`);
+   try{await loadList();}catch{}
+  }catch(e){
+   setDeleteModuleError(String(e));
+  }finally{
+   deletingModuleId.current=null;setDeletingModuleBusy(false);
+  }
+ };
  const back=()=>guard(()=>void navigate(undefined,initialUI,'push'));
+ const moduleTitle=d?.title||'未命名模组';
  const editorChrome=<EditorChrome theme={theme} onThemeChange={chooseTheme} pet={pet} onPetChange={choosePet}
   activeModule={d && catalog ? {
-   title:d.title||'未命名模组', save, onBack:back, onExport:()=>setExporting(true), onPreviewImages:()=>setPreviewImages(true),
+   title:moduleTitle, save, onBack:back, onExport:()=>setExporting(true), onPreviewImages:()=>setPreviewImages(true),
+   onDeleteModule:openDeleteModule,
    onTruth:truthSupported ? ()=>setTruthOpen(true) : undefined,
    onUndo:history.current.past.length ? ()=>undo() : undefined, onRedo:history.current.future.length ? ()=>undo(true) : undefined,
   } : undefined}/>;
  const createModal=creating&&<Modal title="创建模组" close={()=>setCreating(false)}><ol className="creation-steps" aria-label="创建进度">{['模组','首个地点'].map((label,i)=><li key={label} aria-current={step===i+1?'step':undefined} className={step>=i+1?'active':''}><span>{i+1}</span>{label}</li>)}</ol>{step===1?<><Field label="模组名称"><Input key="module-name" autoFocus value={title} onChange={setTitle}/></Field><Field label="简介（可选）"><Textarea value={summary} onChange={setSummary}/></Field><Button variant="primary" disabled={!title.trim()} onClick={()=>setStep(2)}>下一步</Button></>:<><Field label="首个地点名称"><Input key="first-location" autoFocus value={location} onChange={setLocation}/></Field><div className="row"><Button onClick={()=>setStep(1)}>上一步</Button><Button variant="primary" disabled={!location.trim()||busy} onClick={()=>void create()}>{busy?'正在创建…':'创建'}</Button></div></>}{error&&<p className="error" role="alert">{error}</p>}</Modal>;
  if(!d||!catalog)return <ModuleHome theme={theme} editorChrome={editorChrome} modules={modules}
   loaded={loaded} available={!!catalog} busy={busy} error={error}
-  onOpen={openModule} onCreate={()=>setCreating(true)}>{createModal}</ModuleHome>;
+  onOpen={openModule} onCreate={()=>setCreating(true)}>{createModal}{notice&&<div role="status" className="toast">{notice}</div>}</ModuleHome>;
  const deps=deleting?references(d,deleting.id):[];
  const ctx={storyboardSupported,encountersSupported,truthSupported,storyboardSessions:storyboardSessions.current,flushSave:()=>queue.current.flush(),d,catalog,ui,issues,files,change,patch,go,remove,guard,setBuffer,notify,refreshFiles};
  return <Context.Provider value={ctx}><div inert={busy} className="app app--compact app--storyboard"
@@ -293,6 +339,7 @@ export default function App(){
  const destination=row&&cueDestination(d,r.collection,row);
  return destination?<Button key={i} onClick={()=>{setDeleting(undefined);go(destination);}}>{r.name}</Button>:<span key={i}>{r.name}</span>;
 })}</div></>:<><p className="delete-target">{d[deleting.collection].find(r=>r.id===deleting.id)?.name||d[deleting.collection].find(r=>r.id===deleting.id)?.title||'所选记录'}</p><Button variant="danger" onClick={()=>{change(n=>{n[deleting.collection]=n[deleting.collection].filter(x=>x.id!==deleting.id);});setDeleting(undefined);}}>确认删除</Button></>}</Modal>}
+ {deletingModule&&<Modal title="删除模组" close={closeDeleteModule}><form onSubmit={e=>{e.preventDefault();if(deleteModuleInput===moduleTitle&&!deletingModuleBusy)void confirmDeleteModule();}}><p>此操作将永久删除整个模组及其全部记录、资料与导出文件，无法撤销。</p><p className="delete-target">请输入完整模组名称以确认删除：<strong>{moduleTitle}</strong></p><Field label="模组名称"><Input autoFocus autoComplete="off" value={deleteModuleInput} placeholder={moduleTitle} disabled={deletingModuleBusy} onChange={setDeleteModuleInput}/></Field>{deleteModuleError&&<p className="error" role="alert">{deleteModuleError}</p>}<div className="row end"><Button disabled={deletingModuleBusy} onClick={closeDeleteModule}>取消</Button><Button type="submit" icon={Trash} variant="danger" disabled={deleteModuleInput!==moduleTitle||deletingModuleBusy}>{deletingModuleBusy?'正在删除…':'确认删除模组'}</Button></div></form></Modal>}
  {notice&&<div role="status" className="toast">{notice}</div>}
  </div></Context.Provider>;
 }

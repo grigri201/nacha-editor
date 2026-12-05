@@ -8,7 +8,7 @@ import {encode} from '../../packages/contracts/codec.ts'
 
 test('native tools share saved drafts, isolate window handles and undo, and close subscriptions',async t=>{
   const {call,channel,fetchEditor,close,tools}=await nativeEditor(t)
-  assert.equal(tools.size,38)
+  assert.equal(tools.size,39)
   assert.equal((await call('editor_get_schema')).rule_id,'rule-coc7')
   const {module_id,revision,document}=await call('editor_create_module',moduleCreationFixture)
   const modified=await call('editor_apply_changes',{module_id,expected_revision:revision,
@@ -18,6 +18,23 @@ test('native tools share saved drafts, isolate window handles and undo, and clos
   await assert.rejects(call('editor_undo',{module_id,expected_revision:modified.revision},'second'),/没有可撤销/)
   const restored=await call('editor_replace_module',{module_id,expected_revision:modified.revision,document:encode(document)})
   assert.equal(restored.revision,revision)
+  const note=await call('editor_record_template',{collection:'notes',fields:{name:'待删笔记',body:'内容'}})
+  const withNote=await call('editor_apply_changes',{module_id,expected_revision:restored.revision,
+    operations:[{op:'put_record',collection:'notes',record:note}]})
+  await assert.rejects(call('editor_apply_changes',{module_id,expected_revision:withNote.revision,
+    operations:[{op:'delete_record',collection:'notes',id:note.id}]}),/手动确认/)
+  await assert.rejects(call('editor_replace_module',{module_id,expected_revision:withNote.revision,
+    document:encode(document)}),/手动确认/)
+  const afterRecordDelete=await call('editor_apply_changes',{module_id,expected_revision:withNote.revision,
+    user_confirmed:true,operations:[{op:'delete_record',collection:'notes',id:note.id}]})
+  await assert.rejects(call('editor_delete_module',{module_id,expected_revision:afterRecordDelete.revision,
+    confirm_title:document.title,user_confirmed:false}),/手动确认/)
+  await assert.rejects(call('editor_delete_module',{module_id,expected_revision:afterRecordDelete.revision,
+    confirm_title:'错误名称',user_confirmed:true}),/名称不匹配/)
+  const deleted=await call('editor_delete_module',{module_id,expected_revision:afterRecordDelete.revision,
+    confirm_title:document.title,user_confirmed:true})
+  assert.equal(deleted.deleted,true)
+  assert.deepEqual((await call('editor_list_modules')).modules,[])
   const detach=channel.attach('first','key',request=>channel.reply('first','key',request.id,{value:{state_id:'saved'}}))
   const shared=await call('storyboard_share_window',{},'first')
   await assert.rejects(call('editor_get_panel_state',{panel_id:shared.panel_id},'second'),/窗口不属于/)

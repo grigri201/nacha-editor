@@ -29,7 +29,7 @@ export function mcpSession(workspace, sessionId) {
   const server = new Server({name:'nacha', version:manifest.version}, {capabilities:{tools:{}}})
   const tools = new Map([...workspace.tools].filter(([name]) => !desktopTools.has(name)))
   server.setRequestHandler(ListToolsRequestSchema, () => ({tools:[...tools].map(([name,tool]) =>
-    ({name, description:tool.description, inputSchema:tool.parameters}))}))
+    ({name, description:tool.description, inputSchema:tool.parameters, ...(tool.annotations ? {annotations:tool.annotations} : {})}))}))
   server.setRequestHandler(CallToolRequestSchema, async ({params}, {signal}) => {
     const tool = tools.get(params.name)
     try {

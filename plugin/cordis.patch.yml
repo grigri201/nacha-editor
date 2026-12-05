@@ -7,3 +7,4 @@
         instructions: |-
           所有对模组的修改或新增都必须通过模组编辑器完成。
           创建模组时直接调用 editor_create_module。编辑已打开的故事板前，先用 storyboard_read 确认当前幕和选中对象。
+          所有删除操作（包括调用 editor_delete_module 删除模组、通过 editor_apply_changes 执行 delete_record 或通过 editor_replace_module 移除已有记录）都必须先向用户说明待删除目标及影响，待用户明确手动确认后才能将 user_confirmed 设为 true 执行；禁止代用户确认。

@@ -51,4 +51,5 @@ description: 用 Nacha 的 DSH 原生工具创作 CoC7 模组草稿。支持创�
 
 - 编辑已有模组时，优先用用户给定的 ID、编辑器链接 `/modules/<UUID>/<页面>` 中的 UUID（旧链接从 `#module=` 读取） 或对话中已选定的模组。只有名称或目标不明时，先调用 `editor_list_modules`。唯一匹配可直接使用，有歧义就列出候选让用户选。用 `editor_read_module(module_id)` 获取 `document`、`revision` 和 `issues`。
 - 新记录沿用模板生成的 ID。编辑批次用 `editor_apply_changes(module_id, expected_revision, operations)`。嵌套对象是整体替换，应基于读到的完整对象合并。遇到 409 就重读，保留其他人的修改。同一字段的修改互相冲突时，请用户决定。成功后给出模组 ID 和与本次创作有关的待完善项。作者可从 DSH 侧边栏的「模组编辑器」打开该模组。
+- 所有删除操作（包括 `editor_delete_module` 删除整个模组、`editor_apply_changes` 中的 `delete_record`，以及会移除已有记录的 `editor_replace_module`）都必须先向用户说明待删除目标与影响（删除记录前先调用 `editor_get_deletion_impact`），等待用户明确手动确认后再将 `user_confirmed` 设为 `true`（删除模组还须核对并传入完整 `confirm_title`）；严禁代用户确认或跳过确认。
 - 在 DSH 的 Nacha 会话里调用表中对应的原生工具。其他客户端可整理草案，需保存或读取正式草稿时，在 DSH 打开 Nacha 并继续。

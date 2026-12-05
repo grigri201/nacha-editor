@@ -1,13 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
-import {BookOpen,ImageSquare,Export,ArrowClockwise,ArrowLeft,ArrowUUpLeft,ArrowUUpRight,Gear} from '@phosphor-icons/react';
-import {IconButton} from './controls';
+import {BookOpen,ImageSquare,Export,ArrowClockwise,ArrowLeft,ArrowUUpLeft,ArrowUUpRight,Gear,Trash} from '@phosphor-icons/react';
+import {Button,IconButton} from './controls';
 import type {SaveState} from './save-queue';
 import {editorThemes,type EditorTheme} from './editor-theme';
 import type {EditorPet} from './editor-pet';
 
 type ModuleControls={
  title:string;save:SaveState;onExport:()=>void;onPreviewImages:()=>void;onBack:()=>void;
- onTruth?:()=>void;onUndo?:()=>void;onRedo?:()=>void;
+ onDeleteModule?:()=>void;onTruth?:()=>void;onUndo?:()=>void;onRedo?:()=>void;
 };
 type Props={
  theme:EditorTheme;onThemeChange:(theme:EditorTheme)=>void;
@@ -45,6 +45,9 @@ export function EditorChrome({theme,onThemeChange,pet,onPetChange,activeModule}:
      <IconButton icon={ArrowUUpLeft} label="撤销（⌘/Ctrl+Z）" disabled={!activeModule?.onUndo} onClick={activeModule?.onUndo}/>
      <IconButton icon={ArrowUUpRight} label="重做（⌘/Ctrl+Shift+Z）" disabled={!activeModule?.onRedo} onClick={activeModule?.onRedo}/>
     </div>
+    {activeModule?.onDeleteModule && <div className="editor-commands-danger">
+     <Button icon={Trash} variant="danger" onClick={()=>{setOpen(false);activeModule.onDeleteModule!();}}>删除模组</Button>
+    </div>}
    </div>
   </div>
   {activeModule && <>

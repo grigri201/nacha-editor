@@ -22,8 +22,8 @@ async function workspace(run:(s:ReturnType<typeof state>)=>Promise<void>,support
    return Response.json({ready:pdfFontsReady,missingBytes:pdfFontsReady?0:56600000,directory:'/fonts'});
   }
   if(path==='/solo-trpg-storyboard/api/catalog')return Response.json(catalog);
-  if(path==='/solo-trpg-storyboard/api/modules')return Response.json([{id:s.doc.id,title:s.doc.title,updated:0}]);
-  if(path===`/solo-trpg-storyboard/api/modules/${s.doc.id}`){if(init?.method==='PUT'){s.attempts++;if(s.fail)return Response.json({message:'合成保存失败'},{status:503});if(new Headers(init.headers).get('If-Match')!==`"${s.rev}"`)return Response.json({message:'其他客户端修改'},{status:409});s.doc=parseDraft(String(init.body)) as typeof s.doc;s.rev++;s.writes++;return Response.json({revision:String(s.rev),issues:[]});}return new Response(stringifyDraft({document:s.doc,revision:String(s.rev),issues:[],files:[],capabilities:supported?['storyboard','storyboard_encounters','storyboard_truth']:[]}));}
+  if(path==='/solo-trpg-storyboard/api/modules')return Response.json(s.deleted?[]:[{id:s.doc.id,title:s.doc.title,updated:0}]);
+  if(path===`/solo-trpg-storyboard/api/modules/${s.doc.id}`){if(init?.method==='DELETE'){if(s.fail)return Response.json({message:'合成删除失败'},{status:503});s.deleted=true;return Response.json({deleted:true,id:s.doc.id,title:s.doc.title});}if(init?.method==='PUT'){s.attempts++;if(s.fail)return Response.json({message:'合成保存失败'},{status:503});if(new Headers(init.headers).get('If-Match')!==`"${s.rev}"`)return Response.json({message:'其他客户端修改'},{status:409});s.doc=parseDraft(String(init.body)) as typeof s.doc;s.rev++;s.writes++;return Response.json({revision:String(s.rev),issues:[]});}return new Response(stringifyDraft({document:s.doc,revision:String(s.rev),issues:[],files:[],capabilities:supported?['storyboard','storyboard_encounters','storyboard_truth']:[]}));}
   if(path.includes('/search'))return Response.json(s.doc.storyboard_cues.filter(c=>c.kind==='action').map(c=>({collection:'storyboard_cues',id:c.id,title:c.text,path:'/text'})));
   throw Error(path);
  };
@@ -35,7 +35,7 @@ function canvasView(){
  assert.ok(match,transform);
  return {x:Number(match[1]),y:Number(match[2]),scale:Number(match[3])};
 }
-function state(){return {doc:storyboardFixture(),rev:1,writes:0,attempts:0,fail:false};}
+function state(){return {doc:storyboardFixture(),rev:1,writes:0,attempts:0,fail:false,deleted:false};}
 
 test('地点连线标明操作、发现与到场所需的检定，只显示当前地点、幕和线路的条件',async()=>workspace(async s=>{
  const [a,reader,visitor,item,b]=s.doc.entities;
@@ -256,8 +256,9 @@ test('标题右侧的 Config 可切换主题与宠物，重开记住选择且不
 }));
 
 test('首页顶栏仅显示配置齿轮，与故事板共用菜单并记住主题和宠物',async()=>workspace(async s=>{
- const menuButtons=()=>Array.from(q('#editor-commands').querySelectorAll('button'),b=>b.getAttribute('aria-label'));
+ const menuButtons=()=>Array.from(q('#editor-commands > .row').querySelectorAll('button'),b=>b.getAttribute('aria-label'));
  const boardMenu=menuButtons();
+ assert.ok(q('#editor-commands .editor-commands-danger button.btn.danger'));
  function checkHomeHeader(){
   const header=q('.home-masthead').cloneNode(true) as HTMLElement;
   header.querySelector('#editor-commands[hidden]')?.remove();
@@ -270,6 +271,7 @@ test('首页顶栏仅显示配置齿轮，与故事板共用菜单并记住主�
  await click(aria('返回模组列表'));
  checkHomeHeader();
  assert.deepEqual(menuButtons(),boardMenu);
+ assert.equal(mount.querySelector('#editor-commands .editor-commands-danger'),null);
  const book=aria('打开模组 '+s.doc.title);
  assert.ok(book.querySelector('.module-book > svg[aria-hidden="true"]'));
  assert.equal(book.querySelector('.module-title')?.textContent,s.doc.title);
@@ -1343,4 +1345,35 @@ test('草稿 GET、故事板编辑、撤销和 PUT 保留整数与浮点的原�
  d.entities[0].properties={...d.entities[0].properties,scale:parseDraft('1.0')};
  d.endings=[-9223372036854775808n,9223372036854775807n].map(priority=>({id:crypto.randomUUID(),priority}));
  return d;
+}));
+
+test('故事板右上角设置菜单提供 danger 配色的删除模组入口，须输入完整模组名称二次确认后删除',async()=>workspace(async s=>{
+ await click(aria('Config'));
+ const trigger=q('#editor-commands .editor-commands-danger button.btn.danger') as HTMLButtonElement;
+ assert.equal(trigger.textContent,'删除模组');
+ await click(trigger);
+ const dialog=q('dialog[open]');
+ assert.match(dialog.textContent??'',new RegExp('永久删除.*'+s.doc.title));
+ const confirmBtn=button('确认删除模组') as HTMLButtonElement;
+ assert.equal(confirmBtn.classList.contains('danger'),true);
+ assert.equal(confirmBtn.disabled,true);
+ await input(field('模组名称'),s.doc.title.slice(0,-1));
+ assert.equal(confirmBtn.disabled,true);
+ await input(field('模组名称'),s.doc.title+' ');
+ assert.equal(confirmBtn.disabled,true);
+ await input(field('模组名称'),s.doc.title);
+ assert.equal(confirmBtn.disabled,false);
+ s.fail=true;
+ await click(confirmBtn);await tick(0);
+ assert.equal(s.deleted,false);
+ assert.ok(mount.querySelector('dialog[open]'));
+ assert.match(q('dialog[open] [role="alert"]').textContent??'',/合成删除失败/);
+ s.fail=false;
+ await click(confirmBtn);await tick(0);
+ assert.equal(s.deleted,true);
+ assert.equal(mount.querySelector('dialog[open]'),null);
+ assert.ok(mount.querySelector('.module-home'));
+ assert.equal(mount.querySelector('#editor-commands .editor-commands-danger'),null);
+ assert.match(q('.toast').textContent??'',new RegExp('已删除模组.*'+s.doc.title));
+ assert.match(q('.home-state').textContent??'',/暂无模组/);
 }));

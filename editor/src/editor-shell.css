@@ -13,6 +13,9 @@
 .editor-theme-picker{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .editor-theme-picker select{width:auto;flex:1}
 #editor-commands>.row{border-top:1px solid var(--border);padding-top:6px;justify-content:space-between}
+.editor-commands-danger{border-top:1px solid var(--border);padding-top:8px}
+.editor-commands-danger .btn.danger{width:100%;border-color:color-mix(in srgb,var(--danger) 45%,var(--border));background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger)}
+.editor-commands-danger .btn.danger:hover:not(:disabled){background:color-mix(in srgb,var(--danger) 22%,transparent);border-color:var(--danger)}
 .editor-save{width:6px;height:6px;flex:none;border-radius:50%;background:var(--green)}
 .editor-save.saving{background:var(--amber)}.editor-save.failed{background:var(--danger)}
 .editor-truth{flex:none;min-height:34px;padding:5px 9px;color:var(--accent)}

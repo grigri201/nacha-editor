@@ -99,6 +99,17 @@ export class Store {
     if (!isObject(doc) || doc.id !== mid) throw new Invalid('/id','不能改变模组身份');
     return this.transaction(() => {const previous = this.load(mid); if (expectedRevision !== null && expectedRevision !== revision(previous)) throw new Invalid('/revision','内容已被其他客户端修改，请刷新后重试',409); return this.write(doc as JsonObject,previous);});
   }
+  delete(mid:string,expectedRevision:string|null = null):{id:string;title:string} {
+    return this.transaction(c => {
+      const existing = this.load(mid);
+      if (expectedRevision !== null && expectedRevision !== revision(existing)) throw new Invalid('/revision','内容已被其他客户端修改，请刷新后重试',409);
+      c.prepare('DELETE FROM refs WHERE module_id=?').run(mid);
+      c.prepare('DELETE FROM records WHERE module_id=?').run(mid);
+      c.prepare('DELETE FROM files WHERE module_id=?').run(mid);
+      c.prepare('DELETE FROM modules WHERE id=?').run(mid);
+      return {id:mid,title:text(existing.title)};
+    });
+  }
   fileMetadata(mid:string,id:string):JsonObject|undefined {
     return this.all(`SELECT ${fileFields} FROM files WHERE module_id=? AND id=?`,mid,id)[0] as JsonObject|undefined;
   }

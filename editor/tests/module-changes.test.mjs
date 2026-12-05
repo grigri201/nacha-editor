@@ -122,3 +122,16 @@ test('连续修改时，较慢的旧回包不能覆盖最新故事板',{timeout:
   await act(async()=>release.resolve());
   assert.equal(q('.editor-chrome h1').textContent,'最新的修改');
 });
+
+test('通过工具删除当前已打开的模组后，故事板收到通知并返回模组目录',{timeout:5000},async t=>{
+  const {call,stream}=await editorPanel(t);
+  const created=await call('editor_create_module',moduleCreationFixture),id=created.document.id;
+  window.history.replaceState(null,'','#/modules/'+id+'/storyboard');
+  await render(React.createElement(App));
+  await act(async()=>{assert.equal(await stream(id).deliver(),created.revision);});
+  assert.equal(q('.editor-chrome h1').textContent,moduleCreationFixture.title);
+  await call('editor_delete_module',{module_id:id,expected_revision:created.revision,confirm_title:moduleCreationFixture.title,user_confirmed:true});
+  await act(async()=>{assert.equal(await stream(id).deliver(),'deleted');});
+  assert.ok(q('.module-home'));
+  assert.match(q('.toast').textContent??'',new RegExp(moduleCreationFixture.title+'.*已被删除'));
+});

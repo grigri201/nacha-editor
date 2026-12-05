@@ -1,7 +1,7 @@
 import {toolContext} from './tool-scope.js';
 import { encode,decode,type JsonValue } from '../../packages/contracts/codec.js';
 import { object,text,equal,type JsonObject } from '../../packages/contracts/json-data.js';
-import { compatibleDocument,copy } from './document.js';
+import { COLLECTIONS,compatibleDocument,copy } from './document.js';
 import {preserveTruthFields} from '../shared/truth.js';
 import {clearOmittedImages,type Document} from '../src/model.js';
 import { applyEdits,type Edit } from './document-edits.js';
@@ -16,6 +16,22 @@ export class AsyncLock {
 }
 interface History {past:Array<[JsonObject,JsonObject]>;future:Array<[JsonObject,JsonObject]>}
 export interface BridgeRequest {json?:JsonValue;headers?:Record<string,string>;params?:Record<string,string|number>;content?:Uint8Array}
+function removedRecords(before:JsonObject,after:JsonObject):Array<{collection:string;id:string}> {
+  const removed:Array<{collection:string;id:string}>=[];
+  for (const collection of COLLECTIONS) {
+    const beforeRows=before[collection];
+    if (!Array.isArray(beforeRows) || !beforeRows.length) continue;
+    const afterRows=after[collection];
+    const nextIds=new Set(Array.isArray(afterRows)?afterRows.flatMap(row=>row&&typeof row==='object'&&!Array.isArray(row)&&typeof (row as JsonObject).id==='string'?[(row as JsonObject).id as string]:[]):[]);
+    for (const row of beforeRows) {
+      if (row&&typeof row==='object'&&!Array.isArray(row)&&typeof (row as JsonObject).id==='string') {
+        const id=(row as JsonObject).id as string;
+        if (!nextIds.has(id)) removed.push({collection,id});
+      }
+    }
+  }
+  return removed;
+}
 export class EditorBridge {
   readonly lock = new AsyncLock();
   readonly history = new Map<string,History>();
@@ -50,7 +66,31 @@ export class EditorBridge {
   edit(moduleId:string,expectedRevision:string,operations:Edit[]):Promise<JsonObject> {
     return this.lock.run(async () => {const snapshot = await this.current(moduleId,expectedRevision),before = object(snapshot.document),{document,created} = applyEdits(before,operations); return {...await this.write(moduleId,before,document,expectedRevision),created_ids:created};});
   }
-  replace(moduleId:string,expectedRevision:string,document:JsonObject):Promise<JsonObject> {return this.lock.run(async () => {const snapshot = await this.current(moduleId,expectedRevision); return this.write(moduleId,object(snapshot.document),document,expectedRevision);});}
+  replace(moduleId:string,expectedRevision:string,document:JsonObject,userConfirmed = false):Promise<JsonObject> {
+    return this.lock.run(async () => {
+      const snapshot = await this.current(moduleId,expectedRevision),before = object(snapshot.document);
+      const next = compatibleDocument(document,before);
+      if (!userConfirmed) {
+        const removed = removedRecords(before,next);
+        if (removed.length) {
+          throw new Error(`本次全文替换将删除 ${removed.length} 条已有记录，所有删除操作必须先向用户说明待删除内容并取得用户手动确认，确认后再将 user_confirmed 设为 true 重试。`);
+        }
+      }
+      return this.write(moduleId,before,next,expectedRevision);
+    });
+  }
+  deleteModule(moduleId:string,expectedRevision:string,confirmTitle:string):Promise<JsonObject> {
+    return this.lock.run(async () => {
+      const snapshot = await this.current(moduleId,expectedRevision);
+      const title = text(object(snapshot.document).title) || '未命名模组';
+      if (confirmTitle !== title) {
+        throw new Error(`确认模组名称不匹配（期望「${title}」），请向用户核对完整模组名称并在用户手动确认后再删除`);
+      }
+      const deleted = object(await this.request('DELETE','/modules/'+identifier(moduleId),{headers:{'If-Match':'"'+expectedRevision+'"'}}));
+      for (const key of this.history.keys()) if (JSON.parse(key)[1] === moduleId) this.history.delete(key);
+      return {...deleted,module_id:moduleId};
+    });
+  }
   restore(moduleId:string,expectedRevision:string,redo = false):Promise<JsonObject> {
     return this.lock.run(async () => {
       const snapshot = await this.current(moduleId,expectedRevision),history = this.getHistory(moduleId),source = redo ? history.future : history.past,target = redo ? history.past : history.future,entry = source.at(-1);

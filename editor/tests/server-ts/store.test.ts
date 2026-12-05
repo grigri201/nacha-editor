@@ -54,3 +54,17 @@ test('editor database identity/version checks preserve foreign databases and exi
     const future = join(directory,'future.sqlite'),futureDb = new DatabaseSync(future); futureDb.exec(`PRAGMA application_id=${APP_ID}; PRAGMA user_version=2`); futureDb.close(); assert.throws(() => new Store(future,storeValidator),/版本高于/);
   } finally {rmSync(directory,{recursive:true,force:true});}
 });
+test('store delete removes module, records, refs, and files atomically with revision check',() => {
+  const s = new Store(':memory:',storeValidator);
+  try {
+    const target = s.create('待删除模组','','起始地点'),keep = s.create('保留模组','','其他地点');
+    const id = text(target.id),rev = revision(target);
+    s.transaction(c => c.prepare('INSERT INTO files VALUES(?,?,?,?,?,?,?,?)').run(id,'file-1','pic.png','image/png',1,'hash','[]','image'));
+    assert.throws(() => s.delete(id,'stale-revision'),{path:'/revision',status:409});
+    assert.deepEqual(s.delete(id,rev),{id,title:'待删除模组'});
+    assert.throws(() => s.load(id),{path:'/id',status:404});
+    assert.throws(() => s.delete(id),{path:'/id',status:404});
+    assert.deepEqual(s.files(id),[]);
+    assert.deepEqual(s.listing().map(m => m.id),[keep.id]);
+  } finally {s.close();}
+});
