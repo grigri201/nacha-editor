@@ -21,6 +21,7 @@ import { ManagedFiles } from './files.js';
 import { search } from './search.js';
 import { deletionImpact } from './author-queries.js';
 import { registerModuleChanges } from './module-changes.js';
+import { VERSION_HEADER, compiledServerVersion } from '../shared/build-version.js';
 const storyboardCapabilities = ['storyboard','storyboard_scene','storyboard_objects','storyboard_images','storyboard_encounters','storyboard_truth','storyboard_live_views','storyboard_window_controls','module_change_events'];
 export const CAPABILITIES = ['phase_exit','rule_catalog_snapshot','dialogue_objects','phases','actor_schedules','initial_placement','deletion_impact','module_export','module_preview','lossless_draft_numbers',...storyboardCapabilities];
 const json = (value:unknown,status = 200) => new Response(encode(value as JsonValue,false),{status,headers:{'content-type':'application/json'}});
@@ -31,12 +32,14 @@ async function body(request:Request):Promise<JsonValue> {
   try {return decode(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts)));} catch {throw new Invalid('/','JSON 无法解析');}
 }
 function unquote(value:string):string {return value.replace(/(?:%[0-9a-fA-F]{2})+/g,segment => new TextDecoder().decode(Uint8Array.from(segment.match(/%../g)!,x => Number.parseInt(x.slice(1),16))));}
-export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:number;shutdown?:AbortSignal;fonts?:PdfFontCache} = {}) {
+export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:number;shutdown?:AbortSignal;fonts?:PdfFontCache;version?:string} = {}) {
   const app = new Hono();
+  const serverVersion = options.version ?? compiledServerVersion();
+  const withVersion = (response:Response) => {if (serverVersion) response.headers.set(VERSION_HEADER,serverVersion); return response;};
   const files = new ManagedFiles(store,modulesRoot,options.maxUpload);
   const previews=new ModulePreviews();
   options.shutdown?.addEventListener('abort',()=>previews.dispose(),{once:true});
-  app.onError((error) => {if (error instanceof HTTPException) return error.getResponse(); if (error instanceof Invalid) return json({message:error.message,path:error.path},error.status); throw error;});
+  app.onError((error) => {if (error instanceof HTTPException) return withVersion(error.getResponse()); if (error instanceof Invalid) return withVersion(json({message:error.message,path:error.path},error.status)); throw error;});
   const methods:Array<[RegExp,string[]]> = [
     [/^\/api\/(health|catalog|module-changes)$/,['GET']], [/^\/api\/mechanisms\/[^/]+$/,['GET']],
     [/^\/api\/modules\/[^/]+\/preview$/,['GET','POST','DELETE']],
@@ -48,9 +51,10 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
   ];
   app.use('/api/*',async (c,next) => {
     const path = c.req.path,route = methods.find(([pattern]) => pattern.test(path));
-    if (route && !route[1].includes(c.req.method)) {const response = json({detail:'Method Not Allowed'},405); response.headers.set('Allow',route[1].join(', ')); return response;}
-    if (path.endsWith('/') && methods.some(([pattern]) => pattern.test(path.slice(0,-1)))) {const url = new URL(c.req.url); url.pathname = path.slice(0,-1); return c.redirect(url.toString(),307);}
+    if (route && !route[1].includes(c.req.method)) {const response = withVersion(json({detail:'Method Not Allowed'},405)); response.headers.set('Allow',route[1].join(', ')); return response;}
+    if (path.endsWith('/') && methods.some(([pattern]) => pattern.test(path.slice(0,-1)))) {const url = new URL(c.req.url); url.pathname = path.slice(0,-1); return withVersion(c.redirect(url.toString(),307));}
     await next();
+    if (serverVersion) c.res.headers.set(VERSION_HEADER,serverVersion);
   });
   app.get('/api/modules/:mid/preview',async c=>json(await previews.status(c.req.param('mid'))));
   app.delete('/api/modules/:mid/preview',async c=>json(await previews.stop(c.req.param('mid'))));
@@ -66,7 +70,7 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
       return snapshot;
     }));
   });
-  app.get('/api/health',() => json({app:'module-editor',schema_version:1,rule_id:'rule-coc7',capabilities:CAPABILITIES,max_upload_bytes:files.maxUpload}));
+  app.get('/api/health',() => json({app:'module-editor',schema_version:1,rule_id:'rule-coc7',capabilities:CAPABILITIES,max_upload_bytes:files.maxUpload,...(serverVersion?{version:serverVersion}:{})}));
   const moduleChanged=registerModuleChanges(app,store,options.shutdown);
   if(options.fonts){
     const fonts=options.fonts;
@@ -157,6 +161,6 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
     res.headers.set('Content-Disposition',quoted === file.name ? `inline; filename="${file.name}"` : `inline; filename*=utf-8''${quoted}`); return res;
   });
   app.get('/api/modules/:mid/search',c => json(search(store,c.req.param('mid'),c.req.query('q') ?? '')));
-  app.notFound(() => json({detail:'Not Found'},404));
+  app.notFound(() => withVersion(json({detail:'Not Found'},404)));
   return app;
 }

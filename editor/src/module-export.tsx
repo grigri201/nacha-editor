@@ -2,6 +2,7 @@ import {ModulePreview} from './module-preview';
 import {useEffect,useMemo,useState} from 'react';
 import {truthEntries} from '../shared/truth';
 import {api,editorResource} from './api';
+import {inspectResponseVersion,markApiRequestStarted} from './version-check';
 import type {Document} from './model';
 import {exportName,type ExportFormat,type Layout} from '../shared/export-format';
 import {useEditor} from './context';
@@ -52,9 +53,11 @@ export function ModuleExport({id,prepare,close}:{id:string;prepare:(purpose?:'pr
    const snapshot=await prepare();
    let blob:Blob;
    if(format==='pdf'){
+    markApiRequestStarted();
     const response=await fetch(editorResource('/api/modules/'+id+'/pdf?layout='+layout),{
      method:'POST',headers:{'If-Match':'"'+snapshot.revision+'"'},
     });
+    inspectResponseVersion(response);
     if(!response.ok){
      const failure=await response.json();
      if(failure.path==='/pdf-fonts')setCheck(n=>n+1);
@@ -64,7 +67,9 @@ export function ModuleExport({id,prepare,close}:{id:string;prepare:(purpose?:'pr
    }else{
     const {buildExport}=await import('./export-bundle');
     blob=await buildExport(snapshot.document,files,catalog.skills,format,layout,async fid=>{
+     markApiRequestStarted();
      const response=await fetch(editorResource('/api/modules/'+id+'/files/'+fid));
+     inspectResponseVersion(response);
      if(!response.ok)throw Error('无法读取附件：'+(files.find(f=>f.id===fid)?.name??fid));
      return new Uint8Array(await response.arrayBuffer());
     },undefined,base);

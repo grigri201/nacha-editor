@@ -542,3 +542,131 @@ test('DSH route auth uses connection.requestRejection on 0.2.2 and switches to w
     assert.equal((await callRoute(registered, baseHeaders)).status, 403)
   }
 })
+
+test('DSH route exposes server version header and authenticated restart-dsh endpoint', async () => {
+  const {registerStoryboardRoute} = await import('../../plugin/index.js')
+  const {forwardEditorApi} = await import('../../plugin/panel-host.js')
+  const {detectDshDesktopTarget, createDshRestarter} = await import('../../plugin/restart-dsh.js')
+
+  // Platform target detection & detached restarter
+  assert.equal(detectDshDesktopTarget({connected:false, platform:'darwin', ppid:1234, execPath:'/Applications/DeepSeek Harness.app/Contents/Resources/node', exists:() => true}), null)
+  assert.deepEqual(
+    detectDshDesktopTarget({connected:true, platform:'darwin', ppid:1234, execPath:'/Applications/DeepSeek Harness.app/Contents/Resources/runtime/node/bin/node', exists:p => p === '/Applications/DeepSeek Harness.app'}),
+    {platform:'darwin', ppid:1234, appPath:'/Applications/DeepSeek Harness.app'},
+  )
+  assert.deepEqual(
+    detectDshDesktopTarget({
+      connected:true, platform:'darwin', ppid:4321, execPath:'/usr/local/bin/node',
+      execFile:() => '/Custom/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness\n',
+      exists:p => p === '/Custom/DeepSeek Harness.app',
+    }),
+    {platform:'darwin', ppid:4321, appPath:'/Custom/DeepSeek Harness.app'},
+  )
+  assert.deepEqual(
+    detectDshDesktopTarget({
+      connected:true, platform:'win32', ppid:5678,
+      execPath:'C:\\Users\\a\\AppData\\Local\\DeepSeek\\resources\\runtime\\node\\node.exe',
+      exists:p => p.endsWith('DeepSeek Harness.exe'),
+    }),
+    {platform:'win32', ppid:5678, appPath:'C:\\Users\\a\\AppData\\Local\\DeepSeek/DeepSeek Harness.exe'},
+  )
+
+  const spawned = []
+  let unreffed = 0
+  let clock = 1000
+  const restarter = createDshRestarter({
+    detect: () => ({platform:'darwin', ppid:999, appPath:'/Applications/DeepSeek Harness.app'}),
+    spawnProcess: (cmd, args, opts) => {
+      spawned.push({cmd, args, opts})
+      return {unref() {unreffed++}}
+    },
+    nodePath: '/path/to/node',
+    now: () => clock,
+  })
+  assert.deepEqual(restarter(), {ok:true, restarting:true})
+  assert.equal(spawned.length, 1)
+  assert.equal(unreffed, 1)
+  assert.equal(spawned[0].cmd, '/path/to/node')
+  assert.equal(spawned[0].args[0], '-e')
+  assert.deepEqual(spawned[0].args.slice(2), ['darwin', '999', '/Applications/DeepSeek Harness.app'])
+  assert.equal(spawned[0].opts.detached, true)
+  // Deduplicate repeated clicks within lock window
+  assert.deepEqual(restarter(), {ok:true, restarting:true, alreadyInProgress:true})
+  assert.equal(spawned.length, 1)
+  clock += 31000
+  assert.deepEqual(restarter(), {ok:true, restarting:true})
+  assert.equal(spawned.length, 2)
+
+  const unsupportedRestarter = createDshRestarter({detect: () => null})
+  assert.equal(unsupportedRestarter().ok, false)
+  assert.equal(unsupportedRestarter().supported, false)
+
+  // Route version header + /version + /restart-dsh
+  let registered
+  let restartCalls = 0
+  let restartResult = {ok:true, restarting:true}
+  const desktopPeer = {id:'desktop-peer'}
+  const auth = {authenticate: ({headers}) => headers.cookie === 'dsh-desktop-session=ok' ? {peer:desktopPeer} : {rejection:401}}
+  const ctx = {
+    webServer: {protocol:'http:', port:4321, register(route) {registered = route; return () => {}}},
+    connection: {},
+    tools: {get: () => undefined},
+    get: key => key === 'connection.authentication' ? auth : undefined,
+  }
+  registerStoryboardRoute(ctx, {
+    channel: new BoardChannel(),
+    workspace: {version:'0.2.0+build123', fetch: async () => new Response(JSON.stringify({ok:true}), {status:200, headers:{'content-type':'application/json'}})},
+    mcp: {status: () => ({state:'off'})},
+    streams: new Set(),
+    restartDsh: () => {restartCalls++; return restartResult},
+  })
+  const callRoute = async (method, path, peer = desktopPeer) => {
+    const req = {method, url:'/solo-trpg-storyboard/' + path, headers:{host:'127.0.0.1:4321', origin:'http://127.0.0.1:4321', 'sec-fetch-site':'same-origin', cookie:'dsh-desktop-session=ok'}}
+    let status, headers = {}, body = ''
+    const res = {
+      headersSent:false, destroyed:false,
+      once() {}, off() {},
+      writeHead(code, h = {}) {status = code; headers = h; this.headersSent = true; return this},
+      end(chunk = '') {body += chunk},
+    }
+    await registered.handler(req, res, peer)
+    return {status, headers, body: body ? JSON.parse(body) : null}
+  }
+
+  const ver = await callRoute('GET', 'version')
+  assert.equal(ver.status, 200)
+  assert.equal(ver.headers['x-nacha-version'], '0.2.0+build123')
+  assert.deepEqual(ver.body, {version:'0.2.0+build123'})
+
+  const getRestart = await callRoute('GET', 'restart-dsh')
+  assert.equal(getRestart.status, 405)
+  assert.equal(getRestart.headers.allow, 'POST')
+  assert.equal(restartCalls, 0)
+
+  const unauthRestart = await callRoute('POST', 'restart-dsh', null)
+  assert.equal(unauthRestart.status, 403)
+  assert.equal(restartCalls, 0)
+
+  const postRestart = await callRoute('POST', 'restart-dsh')
+  assert.equal(postRestart.status, 202)
+  assert.equal(postRestart.headers['x-nacha-version'], '0.2.0+build123')
+  assert.deepEqual(postRestart.body, {ok:true, restarting:true})
+  assert.equal(restartCalls, 1)
+
+  restartResult = {ok:false, supported:false, message:'请手动重启'}
+  const failRestart = await callRoute('POST', 'restart-dsh')
+  assert.equal(failRestart.status, 501)
+  assert.equal(failRestart.body.ok, false)
+
+  // forwardEditorApi forwards x-nacha-version and fills fallback when missing
+  let forwardedHeaders
+  const resMock = {
+    once() {}, off() {},
+    writeHead(_status, h) {forwardedHeaders = h},
+    end() {},
+  }
+  await forwardEditorApi(async () => new Response(null, {status:204, headers:{'x-nacha-version':'0.2.0+upstream'}}), '/api/health', {method:'GET', headers:{}}, resMock, '0.2.0+fallback')
+  assert.equal(forwardedHeaders['x-nacha-version'], '0.2.0+upstream')
+  await forwardEditorApi(async () => new Response(null, {status:204}), '/api/health', {method:'GET', headers:{}}, resMock, '0.2.0+fallback')
+  assert.equal(forwardedHeaders['x-nacha-version'], '0.2.0+fallback')
+})

@@ -24,3 +24,11 @@
 .preview-repair-suggestion>summary{width:fit-content;padding:2px 0;cursor:pointer;color:var(--accent)}
 .preview-repair-suggestion textarea{display:block;width:100%;margin:4px 0 8px;line-height:1.6;resize:vertical}
 .preview-repair-suggestion [role=status]{margin-inline-start:8px}
+.version-mismatch{display:flex;flex-direction:column;gap:14px}
+.version-mismatch-lead{display:flex;align-items:flex-start;gap:10px;line-height:1.7}
+.version-mismatch-lead svg{margin-top:3px;color:var(--amber)}
+.version-mismatch-meta{margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--raised);display:grid;gap:8px}
+.version-mismatch-meta>div{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.version-mismatch-meta dt{font-size:12px;color:var(--muted)}
+.version-mismatch-meta dd{margin:0;font-size:12px;overflow-wrap:anywhere}
+.version-mismatch-status{color:var(--amber);line-height:1.7}

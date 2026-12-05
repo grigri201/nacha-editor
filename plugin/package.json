@@ -27,6 +27,7 @@
     "mcp.js",
     "channel.js",
     "panel-host.js",
+    "restart-dsh.js",
     "assets",
     "dist",
     "cordis.patch.yml",

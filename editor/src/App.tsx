@@ -3,6 +3,8 @@ import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Trash,WarningCircle} from '@phosphor-icons/react';
 import {Context,type UI} from './context';
 import {api,ApiError,readModule,type ModuleSnapshot} from './api';
+import {checkServerVersion,dismissVersionMismatch,getUiVersion,schedulePostOperationVersionCheck,useVersionMismatch} from './version-check';
+import {VersionMismatchModal} from './version-mismatch-modal';
 import {watchModuleChanges} from './module-changes';
 import {frameParent} from './dsh-frame';
 import {helpSuggestions} from './help-suggestions';
@@ -34,6 +36,38 @@ export default function App(){
  const [encountersSupported,setEncountersSupported]=useState(false);
  const [storyboardSupported,setStoryboardSupported]=useState(false);
  const [waitingForInput,setWaitingForInput]=useState<string|null>(null);
+ const versionCheck=useVersionMismatch();
+ useEffect(()=>{
+  const isModalTarget=(target:EventTarget|null)=>Boolean(target&&typeof (target as Element).closest==='function'&&(target as Element).closest('[data-version-mismatch-modal]'));
+  const afterOperation=(event:Event)=>{
+   if(!getUiVersion()||isModalTarget(event.target))return;
+   schedulePostOperationVersionCheck();
+  };
+  const afterKey=(event:KeyboardEvent)=>{
+   if(!getUiVersion()||isModalTarget(event.target))return;
+   if(event.key==='Enter'||event.key==='Delete'||event.key==='Backspace'||((event.ctrlKey||event.metaKey)&&['z','y','s'].includes(event.key.toLowerCase()))){
+    schedulePostOperationVersionCheck();
+   }
+  };
+  const onFocus=()=>{if(getUiVersion())void checkServerVersion();};
+  const onVisibility=()=>{if(getUiVersion()&&document.visibilityState==='visible')void checkServerVersion();};
+  document.addEventListener('click',afterOperation,true);
+  document.addEventListener('change',afterOperation,true);
+  document.addEventListener('submit',afterOperation,true);
+  document.addEventListener('pointerup',afterOperation,true);
+  document.addEventListener('keydown',afterKey,true);
+  window.addEventListener('focus',onFocus);
+  document.addEventListener('visibilitychange',onVisibility);
+  return()=>{
+   document.removeEventListener('click',afterOperation,true);
+   document.removeEventListener('change',afterOperation,true);
+   document.removeEventListener('submit',afterOperation,true);
+   document.removeEventListener('pointerup',afterOperation,true);
+   document.removeEventListener('keydown',afterKey,true);
+   window.removeEventListener('focus',onFocus);
+   document.removeEventListener('visibilitychange',onVisibility);
+  };
+ },[]);
  const panelPage = loaded && catalog && !busy ? (d ? (storyboardSupported ? 'storyboard' : null) : 'home') : null;
  useEffect(()=>{
   const parent=frameParent();
@@ -312,9 +346,10 @@ export default function App(){
    onUndo:history.current.past.length ? ()=>undo() : undefined, onRedo:history.current.future.length ? ()=>undo(true) : undefined,
   } : undefined}/>;
  const createModal=creating&&<Modal title="创建模组" close={()=>setCreating(false)}><ol className="creation-steps" aria-label="创建进度">{['模组','首个地点'].map((label,i)=><li key={label} aria-current={step===i+1?'step':undefined} className={step>=i+1?'active':''}><span>{i+1}</span>{label}</li>)}</ol>{step===1?<><Field label="模组名称"><Input key="module-name" autoFocus value={title} onChange={setTitle}/></Field><Field label="简介（可选）"><Textarea value={summary} onChange={setSummary}/></Field><Button variant="primary" disabled={!title.trim()} onClick={()=>setStep(2)}>下一步</Button></>:<><Field label="首个地点名称"><Input key="first-location" autoFocus value={location} onChange={setLocation}/></Field><div className="row"><Button onClick={()=>setStep(1)}>上一步</Button><Button variant="primary" disabled={!location.trim()||busy} onClick={()=>void create()}>{busy?'正在创建…':'创建'}</Button></div></>}{error&&<p className="error" role="alert">{error}</p>}</Modal>;
+ const versionMismatchModal=versionCheck.open&&versionCheck.mismatch&&<VersionMismatchModal mismatch={versionCheck.mismatch} close={dismissVersionMismatch}/>;
  if(!d||!catalog)return <ModuleHome theme={theme} editorChrome={editorChrome} modules={modules}
   loaded={loaded} available={!!catalog} busy={busy} error={error}
-  onOpen={openModule} onCreate={()=>setCreating(true)}>{createModal}{notice&&<div role="status" className="toast">{notice}</div>}</ModuleHome>;
+  onOpen={openModule} onCreate={()=>setCreating(true)}>{createModal}{versionMismatchModal}{notice&&<div role="status" className="toast">{notice}</div>}</ModuleHome>;
  const deps=deleting?references(d,deleting.id):[];
  const ctx={storyboardSupported,encountersSupported,truthSupported,storyboardSessions:storyboardSessions.current,flushSave:()=>queue.current.flush(),d,catalog,ui,issues,files,change,patch,go,remove,guard,setBuffer,notify,refreshFiles};
  return <Context.Provider value={ctx}><div inert={busy} className="app app--compact app--storyboard"
@@ -340,6 +375,7 @@ export default function App(){
  return destination?<Button key={i} onClick={()=>{setDeleting(undefined);go(destination);}}>{r.name}</Button>:<span key={i}>{r.name}</span>;
 })}</div></>:<><p className="delete-target">{d[deleting.collection].find(r=>r.id===deleting.id)?.name||d[deleting.collection].find(r=>r.id===deleting.id)?.title||'所选记录'}</p><Button variant="danger" onClick={()=>{change(n=>{n[deleting.collection]=n[deleting.collection].filter(x=>x.id!==deleting.id);});setDeleting(undefined);}}>确认删除</Button></>}</Modal>}
  {deletingModule&&<Modal title="删除模组" close={closeDeleteModule}><form onSubmit={e=>{e.preventDefault();if(deleteModuleInput===moduleTitle&&!deletingModuleBusy)void confirmDeleteModule();}}><p>此操作将永久删除整个模组及其全部记录、资料与导出文件，无法撤销。</p><p className="delete-target">请输入完整模组名称以确认删除：<strong>{moduleTitle}</strong></p><Field label="模组名称"><Input autoFocus autoComplete="off" value={deleteModuleInput} placeholder={moduleTitle} disabled={deletingModuleBusy} onChange={setDeleteModuleInput}/></Field>{deleteModuleError&&<p className="error" role="alert">{deleteModuleError}</p>}<div className="row end"><Button disabled={deletingModuleBusy} onClick={closeDeleteModule}>取消</Button><Button type="submit" icon={Trash} variant="danger" disabled={deleteModuleInput!==moduleTitle||deletingModuleBusy}>{deletingModuleBusy?'正在删除…':'确认删除模组'}</Button></div></form></Modal>}
+ {versionMismatchModal}
  {notice&&<div role="status" className="toast">{notice}</div>}
  </div></Context.Provider>;
 }

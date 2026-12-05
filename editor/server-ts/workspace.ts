@@ -7,6 +7,7 @@ import {createApp} from './app.js';
 import {EditorBridge} from './bridge.js';
 import {editingTools} from './editing-tools.js';
 import {toolContext} from './tool-scope.js';
+import {compiledServerVersion} from '../shared/build-version.js';
 
 interface Paths {database:string;modules:string}
 function paths():Paths {
@@ -23,12 +24,13 @@ export function openWorkspace() { return createWorkspace(paths(),new PdfFontCach
 export function createWorkspace(config:Paths,fonts:PdfFontCache) {
   const store=openEditorStore(config.database);
   const stop=new AbortController();
+  const serverVersion=compiledServerVersion();
   try {
-    const app=createApp(store,config.modules,{shutdown:stop.signal,fonts});
+    const app=createApp(store,config.modules,{shutdown:stop.signal,fonts,...(serverVersion?{version:serverVersion}:{})});
     const dispatch:typeof fetch=async (input,init)=>app.fetch(new Request(input,init));
     const bridge=new EditorBridge('http://nacha.internal',dispatch);
     const tools=editingTools(bridge);
-    return {fetch:dispatch,tools:tools.entries,context:toolContext,maxUpload:bridge.maxUpload,
+    return {fetch:dispatch,tools:tools.entries,context:toolContext,maxUpload:bridge.maxUpload,version:serverVersion,
       releaseSession:(session:string)=>bridge.releaseSession(session),
       close(){if(!stop.signal.aborted){stop.abort();store.close();}}};
   } catch(error) {stop.abort();store.close();throw error;}

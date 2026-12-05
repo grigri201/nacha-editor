@@ -37,7 +37,7 @@ export async function servePanel(path, req, res) {
 }
 
 // The DSH route has authenticated the desktop peer. Only forward editor headers.
-export async function forwardEditorApi(dispatch, path, req, res) {
+export async function forwardEditorApi(dispatch, path, req, res, serverVersion) {
   const headers = new Headers()
   for (const key of ['content-type','content-length','if-match','range','x-file-name']) {
     if (typeof req.headers[key] === 'string') headers.set(key, req.headers[key])
@@ -53,9 +53,10 @@ export async function forwardEditorApi(dispatch, path, req, res) {
     }
     const response = await dispatch(new Request(new URL(path,'http://nacha.internal'),init))
     const output = {'cache-control':'no-store','x-content-type-options':'nosniff','content-security-policy':"sandbox; default-src 'none'"}
-    for (const key of ['content-type','content-length','accept-ranges','content-range','content-disposition','allow']) {
+    for (const key of ['content-type','content-length','accept-ranges','content-range','content-disposition','allow','x-nacha-version']) {
       if (response.headers.has(key)) output[key]=response.headers.get(key)
     }
+    if (serverVersion && !output['x-nacha-version']) output['x-nacha-version'] = serverVersion
     res.writeHead(response.status,output)
     if (response.body) await pipeline(Readable.fromWeb(response.body),res,{signal:abort.signal})
     else res.end()

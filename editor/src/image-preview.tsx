@@ -2,6 +2,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {imageUsages} from '../shared/image-usages';
 import {pluginPath} from './dsh-frame';
 import {editorResource} from './api';
+import {inspectResponseVersion,markApiRequestStarted} from './version-check';
 import {useEditor} from './context';
 import {Field,Markdown,Modal,Select} from './controls';
 
@@ -11,7 +12,8 @@ export function ImagePreview({close}:{close:()=>void}){
  const [available,setAvailable]=useState<boolean>();
  useEffect(()=>{
   const controller=new AbortController();
-  fetch(pluginPath+'image-tool',{signal:controller.signal}).then(async response=>response.ok && (await response.json()).available===true)
+  markApiRequestStarted();
+  fetch(pluginPath+'image-tool',{signal:controller.signal}).then(async response=>{inspectResponseVersion(response);return response.ok && (await response.json()).available===true;})
    .then(setAvailable).catch(()=>{if(!controller.signal.aborted)setAvailable(false);});
   return ()=>controller.abort();
  },[]);

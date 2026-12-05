@@ -5,6 +5,7 @@ import {openWorkspace} from './host/workspace.js'
 import {randomUUID} from 'node:crypto'
 import Schema from '@deepseek-ai/schemastery'
 import {mcpListener} from './mcp.js'
+import {createDshRestarter} from './restart-dsh.js'
 
 export const Config = Schema.object({
   mcpEnabled: Schema.boolean().default(false).volatile(),
@@ -20,14 +21,20 @@ function getAuthentication(ctx) {
   return typeof auth?.authenticate === 'function' ? auth : undefined
 }
 
-export function registerStoryboardRoute(ctx, {channel, workspace, mcp, streams}) {
+export function registerStoryboardRoute(ctx, {channel, workspace, mcp, streams, restartDsh = createDshRestarter()}) {
   const authentication = getAuthentication(ctx)
   const useWebServerAuth = Boolean(authentication)
+  const serverVersion = typeof workspace?.version === 'string' && workspace.version ? workspace.version : undefined
   const handler = async (req, res, peer) => {
     const parent = ctx.webServer.protocol + '//127.0.0.1:' + ctx.webServer.port
     const url = new URL(req.url, parent)
-    const json = (status, value) => {
-      res.writeHead(status, {'content-type': 'application/json', 'cache-control': 'no-store'})
+    const json = (status, value, extraHeaders = {}) => {
+      res.writeHead(status, {
+        'content-type': 'application/json',
+        'cache-control': 'no-store',
+        ...(serverVersion ? {'x-nacha-version': serverVersion} : {}),
+        ...extraHeaders,
+      })
       res.end(JSON.stringify(value))
     }
     if (req.headers.host !== new URL(parent).host ||
@@ -51,10 +58,16 @@ export function registerStoryboardRoute(ctx, {channel, workspace, mcp, streams})
     try {
       const path = url.pathname.slice(prefix.length)
       if (path === 'mcp-status' && req.method === 'GET') return json(200,mcp.status())
+      if (path === 'version' && req.method === 'GET') return json(200,{version:serverVersion ?? null})
+      if (path === 'restart-dsh') {
+        if (req.method !== 'POST') return json(405, {detail: 'Method Not Allowed'}, {allow: 'POST'})
+        const result = restartDsh()
+        return json(result.ok ? 202 : 501, result)
+      }
       if (path === 'image-tool' && req.method === 'GET') {
         return json(200,{available:Boolean(ctx.tools.get('storyboard_apply_image'))})
       }
-      if (path.startsWith('api/')) return await forwardEditorApi(workspace.fetch, '/' + path + url.search, req, res)
+      if (path.startsWith('api/')) return await forwardEditorApi(workspace.fetch, '/' + path + url.search, req, res, serverVersion)
       if (await servePanel(path, req, res)) return
       const session = url.searchParams.get('session')
       if (!session || session.length > 200) return json(400, {error: '缺少会话'})
