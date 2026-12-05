@@ -32,3 +32,19 @@ test('Markdown 不执行脚本，不加载外部图片或 javascript 链接',asy
  await render(<Harness key="markdown"><Markdown text={'<script>alert(1)</script>\n\n[link](javascript:alert(1))\n\n![外部](https://example.invalid/private.png)'}/></Harness>);
  assert.equal(mount.querySelector('script'),null);assert.equal(mount.querySelector('img'),null);assert.ok(!mount.querySelector('a')?.getAttribute('href')?.startsWith('javascript:'));await render(null);
 });
+test('api 错误提示兼容 message、error、detail 与状态码',async()=>{
+ const {api,ApiError}=await import('../src/api');
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>Response.json({path:'/id',message:'模组不存在'},{status:404});
+  await assert.rejects(()=>api('/modules/missing'),err=>err instanceof ApiError&&err.status===404&&err.message==='/id · 模组不存在');
+  globalThis.fetch=async()=>Response.json({error:'需要 DSH 桌面会话'},{status:403});
+  await assert.rejects(()=>api('/modules/x'),err=>err instanceof ApiError&&err.status===403&&err.message==='需要 DSH 桌面会话 (403)');
+  globalThis.fetch=async()=>Response.json({detail:'Method Not Allowed'},{status:405});
+  await assert.rejects(()=>api('/modules/x',{method:'DELETE'}),err=>err instanceof ApiError&&err.status===405&&/405 Method Not Allowed.*重启 DSH/.test(err.message));
+  globalThis.fetch=async()=>Response.json({detail:'Not Found'},{status:404});
+  await assert.rejects(()=>api('/modules/x'),err=>err instanceof ApiError&&err.status===404&&err.message==='Not Found (404)');
+  globalThis.fetch=async()=>new Response('Internal Server Error',{status:500});
+  await assert.rejects(()=>api('/modules/x'),err=>err instanceof ApiError&&err.status===500&&err.message==='请求失败 (500)');
+ }finally{globalThis.fetch=original;}
+});

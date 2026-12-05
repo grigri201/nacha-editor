@@ -297,7 +297,7 @@ export default function App(){
    notify(`已删除模组「${targetTitle}」`);
    try{await loadList();}catch{}
   }catch(e){
-   setDeleteModuleError(String(e));
+   setDeleteModuleError(e instanceof Error?e.message:String(e));
   }finally{
    deletingModuleId.current=null;setDeletingModuleBusy(false);
   }
