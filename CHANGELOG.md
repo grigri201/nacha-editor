@@ -1,5 +1,11 @@
 # Nacha 更新日志
 
+## v0.1.5 · 2026-12-05
+
+- 兼容 DSH Desktop `0.2.2`：在 `0.2.2` 下使用 `connection.requestRejection` 进行路由鉴权，升级到 `0.2.3` 及更高版本后自动切换为 `webServer.register` 内置鉴权与桌面会话校验，`engines.dsh` 调整为 `>=0.2.2`。
+
+[v0.1.5 安装与说明](docs/releases/v0.1.5.md)
+
 ## v0.1.4 · 2026-12-02
 
 - 在「插件 → Nacha」开启 MCP 后，可复制连接提示，让本机其他 agent 读取和编辑当前工作区的模组草稿。
