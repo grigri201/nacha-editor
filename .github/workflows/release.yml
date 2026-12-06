@@ -46,13 +46,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           asset="artifacts/nacha-${GITHUB_REF_NAME}.tgz"
+          preview_asset="artifacts/nacha-preview-${GITHUB_REF_NAME}.zip"
           if gh release view "$GITHUB_REF_NAME" > /dev/null; then
-            gh release upload "$GITHUB_REF_NAME" "$asset" --clobber
+            gh release upload "$GITHUB_REF_NAME" "$asset" "$preview_asset" --clobber
           else
             notes=(--generate-notes)
             if [[ -f "docs/releases/$GITHUB_REF_NAME.md" ]]; then
               notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
             fi
-            gh release create "$GITHUB_REF_NAME" "$asset" --verify-tag \
+            gh release create "$GITHUB_REF_NAME" "$asset" "$preview_asset" --verify-tag \
               --title "Nacha ${GITHUB_REF_NAME#v}" "${notes[@]}"
           fi

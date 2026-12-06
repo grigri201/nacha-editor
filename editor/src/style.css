@@ -24,6 +24,12 @@
 .preview-repair-suggestion>summary{width:fit-content;padding:2px 0;cursor:pointer;color:var(--accent)}
 .preview-repair-suggestion textarea{display:block;width:100%;margin:4px 0 8px;line-height:1.6;resize:vertical}
 .preview-repair-suggestion [role=status]{margin-inline-start:8px}
+.preview-progress{display:flex;flex-direction:column;gap:8px;margin:12px 0;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--raised)}
+.preview-progress-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:var(--text);flex-wrap:wrap}
+.preview-progress-bar{width:100%;height:8px;border:0;border-radius:999px;overflow:hidden;background:var(--canvas);accent-color:var(--accent)}
+.preview-progress-bar::-webkit-progress-bar{background:var(--canvas);border-radius:999px}
+.preview-progress-bar::-webkit-progress-value{background:var(--accent);border-radius:999px;transition:width .15s ease-out}
+.preview-progress-bar::-moz-progress-bar{background:var(--accent);border-radius:999px}
 .version-mismatch{display:flex;flex-direction:column;gap:14px}
 .version-mismatch-lead{display:flex;align-items:flex-start;gap:10px;line-height:1.7}
 .version-mismatch-lead svg{margin-top:3px;color:var(--amber)}

@@ -1,4 +1,5 @@
 node_modules/
+.build/
 plugin/dist/
 plugin/host/
 artifacts/

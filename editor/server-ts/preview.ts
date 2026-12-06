@@ -1,5 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {networkInterfaces} from 'node:os';
 import {catalog} from '../../packages/coc7/catalog.js';
 import {encode} from '../../packages/contracts/codec.js';
 import {list,object,text,type JsonObject} from '../../packages/contracts/json-data.js';
@@ -7,7 +8,21 @@ import {Invalid} from './document.js';
 import type {ManagedFiles} from './files.js';
 import {previewEndings} from '../shared/preview-endings.js';
 import {compilePreviewDraft,missingDraftReferences,type DraftRepairIssue} from './preview-draft-recovery.js';
+import type {PreviewRuntimeCache,PreviewRuntimeStatus} from './preview-runtime-cache.js';
 import {revision,type Store} from './store.js';
+
+// Tunnel devices can carry ordinary private IPv4 addresses, just like Wi-Fi.
+const tunnelName=/^(?:(?:utun|tun|tap|wg|ppp|ipsec|gif|stf|gre|gretap|sit|ipip)(?:$|[0-9_.-])|tailscale|wireguard|wintun|tunnel adapter)/i;
+export function lanAddresses(interfaces=networkInterfaces()){
+  const addresses=new Set<string>();
+  for(const [name,entries] of Object.entries(interfaces)){
+    if(tunnelName.test(name))continue;
+    for(const entry of entries??[]){
+      if(entry.family==='IPv4'&&!entry.internal)addresses.add(entry.address);
+    }
+  }
+  return [...addresses];
+}
 
 export function previewSnapshot(doc:JsonObject,store:Store,managed:ManagedFiles){
   const version=revision(doc),notes=new Set<string>();
@@ -63,24 +78,41 @@ interface Runtime {
   lanAddresses():string[];
   startPreview(snapshot:ReturnType<typeof previewSnapshot>,mid:string,port:number,address:string,secret:string):Promise<Listener>;
 }
-const runtimeUrl=new URL('./preview/runtime.mjs',import.meta.url);
-const loadRuntime=():Promise<Runtime>=>import(runtimeUrl.href);
+const fallbackRuntimeUrl=new URL('./preview/runtime.mjs',import.meta.url);
+const readyFallbackStatus:PreviewRuntimeStatus={ready:true,available:true,phase:'ready',directory:'',totalBytes:0,downloadedBytes:0,percent:100};
 export class ModulePreviews {
   private secret=randomBytes(32).toString('hex');
   private live=new Map<string,{listener:Listener;notes:string[];adjustments:JsonObject;endings:ReturnType<typeof previewEndings>}>();
   private busy=new Set<string>();
   private disposed=false;
-  constructor(private runtime=loadRuntime){}
+  constructor(private readonly customRuntime?:()=>Promise<Runtime>,private readonly runtimeCache?:PreviewRuntimeCache){}
+  private async loadRuntime():Promise<Runtime>{
+    if(this.customRuntime)return this.customRuntime();
+    if(this.runtimeCache){
+      const url=await this.runtimeCache.requireRuntimeUrl();
+      return import(url) as Promise<Runtime>;
+    }
+    return import(fallbackRuntimeUrl.href) as Promise<Runtime>;
+  }
+  async runtimeStatus():Promise<PreviewRuntimeStatus>{
+    if(this.runtimeCache)return this.runtimeCache.status();
+    return readyFallbackStatus;
+  }
+  async installRuntime():Promise<PreviewRuntimeStatus>{
+    if(this.runtimeCache)return this.runtimeCache.startInstall();
+    return readyFallbackStatus;
+  }
   async status(mid:string){
-    const runtime=await this.runtime();
     const active=this.live.get(mid);
-    return {url:active?.listener.url??null,notes:active?.notes??[],adjustments:active?.adjustments??null,endings:active?.endings??null,addresses:runtime.lanAddresses()};
+    const runtime=this.runtimeCache?await this.runtimeCache.status():undefined;
+    const addresses=this.customRuntime?(await this.customRuntime()).lanAddresses():lanAddresses();
+    return {url:active?.listener.url??null,notes:active?.notes??[],adjustments:active?.adjustments??null,endings:active?.endings??null,addresses,...(runtime?{runtime}:{})};
   }
   async start(mid:string,port:number,address:string,snapshot:()=>ReturnType<typeof previewSnapshot>){
     if(this.disposed||this.live.has(mid)||this.busy.has(mid))throw new Invalid('/preview','预览正在运行或切换中',409);
     this.busy.add(mid);
     try{
-      const runtime=await this.runtime();
+      const runtime=await this.loadRuntime();
       if(this.disposed)throw new Error('工作区已关闭');
       const frozen=snapshot();
       const listener=await runtime.startPreview(frozen,mid,port,address,this.secret);
@@ -89,7 +121,8 @@ export class ModulePreviews {
       const adjustments=listener.basicMode?{}:frozen.adjustments;
       const endings={skipped:listener.basicMode?[]:frozen.endings.skipped,playable:listener.endingCount??frozen.endings.playable};
       this.live.set(mid,{listener,notes,adjustments,endings});
-      return {url:listener.url,notes,adjustments,endings,addresses:runtime.lanAddresses()};
+      const runtimeStatus=this.runtimeCache?await this.runtimeCache.status():undefined;
+      return {url:listener.url,notes,adjustments,endings,addresses:runtime.lanAddresses(),...(runtimeStatus?{runtime:runtimeStatus}:{})};
     }catch(error){
       if(error instanceof Invalid)throw error;
       const reason=(error as NodeJS.ErrnoException).code==='EADDRINUSE'?'端口已占用，请选择其他端口':error instanceof Error?error.message:String(error);

@@ -1,4 +1,5 @@
 import {ModulePreviews,previewSnapshot} from './preview.js';
+import type {PreviewRuntimeCache} from './preview-runtime-cache.js';
 import {readFile} from 'node:fs/promises';
 import type {PdfFontCache} from './pdf-font-cache.js';
 import {buildExport} from '../src/export-bundle.js';
@@ -32,17 +33,18 @@ async function body(request:Request):Promise<JsonValue> {
   try {return decode(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts)));} catch {throw new Invalid('/','JSON 无法解析');}
 }
 function unquote(value:string):string {return value.replace(/(?:%[0-9a-fA-F]{2})+/g,segment => new TextDecoder().decode(Uint8Array.from(segment.match(/%../g)!,x => Number.parseInt(x.slice(1),16))));}
-export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:number;shutdown?:AbortSignal;fonts?:PdfFontCache;version?:string} = {}) {
+export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:number;shutdown?:AbortSignal;fonts?:PdfFontCache;previewRuntime?:PreviewRuntimeCache;version?:string} = {}) {
   const app = new Hono();
   const serverVersion = options.version ?? compiledServerVersion();
   const withVersion = (response:Response) => {if (serverVersion) response.headers.set(VERSION_HEADER,serverVersion); return response;};
   const files = new ManagedFiles(store,modulesRoot,options.maxUpload);
-  const previews=new ModulePreviews();
+  const previews=new ModulePreviews(undefined,options.previewRuntime);
   options.shutdown?.addEventListener('abort',()=>previews.dispose(),{once:true});
   app.onError((error) => {if (error instanceof HTTPException) return withVersion(error.getResponse()); if (error instanceof Invalid) return withVersion(json({message:error.message,path:error.path},error.status)); throw error;});
   const methods:Array<[RegExp,string[]]> = [
     [/^\/api\/(health|catalog|module-changes)$/,['GET']], [/^\/api\/mechanisms\/[^/]+$/,['GET']],
     [/^\/api\/modules\/[^/]+\/preview$/,['GET','POST','DELETE']],
+    [/^\/api\/preview-runtime$/,['GET','POST']],
     [/^\/api\/pdf-fonts$/,['GET','POST']], [/^\/api\/modules\/[^/]+\/pdf$/,['POST']],
     [/^\/api\/modules$/,['GET','POST']], [/^\/api\/modules\/[^/]+$/,['GET','PUT','DELETE']],
     [/^\/api\/modules\/[^/]+\/exports$/,['POST']], [/^\/api\/modules\/[^/]+\/exports\/[^/]+$/,['GET']],
@@ -56,6 +58,8 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
     await next();
     if (serverVersion) c.res.headers.set(VERSION_HEADER,serverVersion);
   });
+  app.get('/api/preview-runtime',async()=>json(await previews.runtimeStatus()));
+  app.post('/api/preview-runtime',async()=>{const status=await previews.installRuntime();return json(status,status.ready?200:202);});
   app.get('/api/modules/:mid/preview',async c=>json(await previews.status(c.req.param('mid'))));
   app.delete('/api/modules/:mid/preview',async c=>json(await previews.stop(c.req.param('mid'))));
   app.post('/api/modules/:mid/preview',async c=>{

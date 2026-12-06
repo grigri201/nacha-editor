@@ -1,7 +1,9 @@
 import {PdfFontCache} from './pdf-font-cache.js';
+import {PreviewRuntimeCache,readPreviewManifest} from './preview-runtime-cache.js';
 import {existsSync,readFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {isAbsolute,join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {openEditorStore} from './local.js';
 import {createApp} from './app.js';
 import {EditorBridge} from './bridge.js';
@@ -20,13 +22,17 @@ function paths():Paths {
   if (!existsSync(saved.database) || !existsSync(saved.modules)) throw Error('Nacha 配置指向的现有数据库或资料目录不存在');
   return {database:saved.database,modules:saved.modules};
 }
-export function openWorkspace() { return createWorkspace(paths(),new PdfFontCache(join(homedir(),'.dsh','nacha','fonts'))); }
-export function createWorkspace(config:Paths,fonts:PdfFontCache) {
+export function openWorkspace() { return createWorkspace(paths(),new PdfFontCache(join(homedir(),'.dsh','nacha','fonts')),join(homedir(),'.dsh','nacha','preview')); }
+export function createWorkspace(config:Paths,fonts:PdfFontCache,previewCacheDir?:string) {
   const store=openEditorStore(config.database);
   const stop=new AbortController();
   const serverVersion=compiledServerVersion();
+  const previewRuntime=previewCacheDir?new PreviewRuntimeCache(previewCacheDir,readPreviewManifest(),fetch,{
+    shutdown:stop.signal,
+    bundledDir:fileURLToPath(new URL('./preview',import.meta.url)),
+  }):undefined;
   try {
-    const app=createApp(store,config.modules,{shutdown:stop.signal,fonts,...(serverVersion?{version:serverVersion}:{})});
+    const app=createApp(store,config.modules,{shutdown:stop.signal,fonts,...(previewRuntime?{previewRuntime}:{}),...(serverVersion?{version:serverVersion}:{})});
     const dispatch:typeof fetch=async (input,init)=>app.fetch(new Request(input,init));
     const bridge=new EditorBridge('http://nacha.internal',dispatch);
     const tools=editingTools(bridge);
