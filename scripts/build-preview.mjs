@@ -1,4 +1,5 @@
-// Build the standalone desktop preview zip and write its manifest for on-demand download.
+// Build the standalone desktop preview zip and update editor/server-ts/preview-manifest.json.
+// Only run this when solo-trpg or preview/ changes; routine Nacha builds do not require solo-trpg.
 import {createHash} from 'node:crypto';
 import {build as bundle} from 'esbuild';
 import {zipSync} from 'fflate';
@@ -10,13 +11,13 @@ const solo = resolve(process.env.SOLO_TRPG_SOURCE || '../solo-trpg');
 const ui = join(solo, 'apps/web-ui');
 const preview = resolve('preview');
 const staging = resolve('.build/preview-staging');
-const hostDir = resolve('plugin/host');
-const legacyEmbeddedPreview = join(hostDir, 'preview');
+const legacyEmbeddedPreview = resolve('plugin/host/preview');
 const artifactsDir = resolve('artifacts');
-const pluginPkg = JSON.parse(await readFile(resolve('plugin/package.json'), 'utf8'));
-const version = typeof pluginPkg.version === 'string' && pluginPkg.version.trim() ? pluginPkg.version.trim() : '0.0.0';
-const fileName = `nacha-preview-v${version}.zip`;
-const releaseBaseUrl = (process.env.NACHA_PREVIEW_BASE_URL || `https://github.com/grigri201/nacha-editor/releases/download/v${version}`).replace(/\/+$/, '');
+const manifestPath = resolve('editor/server-ts/preview-manifest.json');
+
+const tag = (process.env.PREVIEW_TAG || 'preview-v1').trim();
+const fileName = `nacha-${tag}.zip`;
+const releaseBaseUrl = (process.env.NACHA_PREVIEW_BASE_URL || `https://github.com/grigri201/nacha-editor/releases/download/${tag}`).replace(/\/+$/, '');
 
 await rm(staging, {recursive: true, force: true});
 await mkdir(staging, {recursive: true});
@@ -74,21 +75,21 @@ const archive = Buffer.from(zipSync(files, {level: 9}));
 const sha256 = createHash('sha256').update(archive).digest('hex');
 
 await mkdir(artifactsDir, {recursive: true});
-await mkdir(hostDir, {recursive: true});
 const archivePath = join(artifactsDir, fileName);
 await writeFile(archivePath, archive);
 
 const manifest = {
-  version,
+  version: tag,
   file: fileName,
   bytes: archive.length,
   sha256,
   sources: [`${releaseBaseUrl}/${fileName}`],
 };
-await writeFile(join(hostDir, 'preview-manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', 'utf8');
 
 // Ensure the large preview bundle is never embedded inside the plugin package.
 await rm(legacyEmbeddedPreview, {recursive: true, force: true});
 await rm(staging, {recursive: true, force: true});
 
 console.log(`Nacha preview bundle: ${archivePath} (${(archive.length / 1024 / 1024).toFixed(2)} MB, sha256=${sha256.slice(0, 12)})`);
+console.log(`Updated manifest: ${manifestPath}`);

@@ -1,9 +1,9 @@
 import {createHash, randomUUID} from 'node:crypto';
-import {existsSync, readFileSync} from 'node:fs';
 import {lstat, mkdir, open, readdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {dirname, isAbsolute, join, normalize, resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {unzipSync} from 'fflate';
+import bundledManifest from './preview-manifest.json' with {type: 'json'};
 import {Invalid} from './document.js';
 
 export type PreviewManifest = {
@@ -30,10 +30,8 @@ export type PreviewRuntimeStatus = {
 const REQUIRED_FILES = ['runtime.mjs', 'schema.sql', 'player/index.html'] as const;
 const VERIFIED_FILE = '.verified.json';
 
-export function readPreviewManifest(url: URL = new URL('./preview-manifest.json', import.meta.url)): PreviewManifest | null {
+export function readPreviewManifest(raw: Partial<PreviewManifest> = bundledManifest): PreviewManifest | null {
   try {
-    if (!existsSync(url)) return null;
-    const raw = JSON.parse(readFileSync(url, 'utf8')) as Partial<PreviewManifest>;
     if (
       typeof raw.version !== 'string' || !raw.version.trim() ||
       typeof raw.file !== 'string' || !raw.file.trim() ||

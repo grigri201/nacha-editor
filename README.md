@@ -36,7 +36,7 @@ Nacha 要求 DSH Desktop `0.2.2` 或更高版本（`engines.dsh` 为 `>=0.2.2`�
 
 ### 从源码安装
 
-需要 Node.js 24.18.0 或更高的 24.x 和 npm。请将配套的 `solo-trpg` 源码放在同级目录并在其中运行 `npm ci`，再在 Nacha 根目录运行以下命令。可通过 `SOLO_TRPG_SOURCE` 指定游戏源码目录。手机试玩预览组件会单独生成到 `artifacts/nacha-preview-v*.zip`，首次开启模组预览时按需下载。[下载源码 ZIP](https://github.com/grigri201/nacha-editor/archive/refs/heads/main.zip)
+需要 Node.js 24.18.0 或更高的 24.x 和 npm。日常构建和安装不再依赖 `solo-trpg` 源码；手机试玩预览组件由独立的 `preview-*` Release 托管并在首次使用时按需下载（仅在更新试玩引擎时才需要配置同级 `solo-trpg` 或 `SOLO_TRPG_SOURCE` 并运行 `npm run build:preview`）。[下载源码 ZIP](https://github.com/grigri201/nacha-editor/archive/refs/heads/main.zip)
 
 ```sh
 npm ci

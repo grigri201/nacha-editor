@@ -1,0 +1,9 @@
+{
+  "version": "preview-v1",
+  "file": "nacha-preview-v1.zip",
+  "bytes": 12169197,
+  "sha256": "4a2faee16c89f73577c216d11b84c9cad8439b246c273063f58822ad19f8a87b",
+  "sources": [
+    "https://github.com/grigri201/nacha-editor/releases/download/preview-v1/nacha-preview-v1.zip"
+  ]
+}

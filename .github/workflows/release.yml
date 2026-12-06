@@ -27,33 +27,21 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match plugin version $version"
             exit 1
           fi
-      - uses: actions/checkout@v4
-        with:
-          repository: grigri201/solo-trpg
-          ref: 9280f8e9a4c09113e9b49cf705c47d876a7f33b3
-          path: .build/solo-trpg
-          token: ${{ secrets.SOLO_TRPG_READ_TOKEN || github.token }}
-          persist-credentials: false
       - run: npm ci
-        working-directory: .build/solo-trpg
-      - run: npm ci
-      - run: npm run test:preview
+      - run: npm test
       - run: npm run pack:dsh
-        env:
-          SOLO_TRPG_SOURCE: .build/solo-trpg
       - name: Publish plugin package
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           asset="artifacts/nacha-${GITHUB_REF_NAME}.tgz"
-          preview_asset="artifacts/nacha-preview-${GITHUB_REF_NAME}.zip"
           if gh release view "$GITHUB_REF_NAME" > /dev/null; then
-            gh release upload "$GITHUB_REF_NAME" "$asset" "$preview_asset" --clobber
+            gh release upload "$GITHUB_REF_NAME" "$asset" --clobber
           else
             notes=(--generate-notes)
             if [[ -f "docs/releases/$GITHUB_REF_NAME.md" ]]; then
               notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
             fi
-            gh release create "$GITHUB_REF_NAME" "$asset" "$preview_asset" --verify-tag \
+            gh release create "$GITHUB_REF_NAME" "$asset" --verify-tag \
               --title "Nacha ${GITHUB_REF_NAME#v}" "${notes[@]}"
           fi
