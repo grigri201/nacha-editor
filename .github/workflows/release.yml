@@ -28,8 +28,9 @@ jobs:
             exit 1
           fi
       - run: npm ci
+      - run: npm run build
       - run: npm test
-      - run: npm run pack:dsh
+      - run: node scripts/package.mjs
       - name: Publish plugin package
         env:
           GH_TOKEN: ${{ github.token }}
