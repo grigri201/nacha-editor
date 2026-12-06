@@ -28,10 +28,10 @@ Nacha 要求 DSH Desktop `0.2.2` 或更高版本（`engines.dsh` 为 `>=0.2.2`�
 
 ### 已有插件安装包（`.tgz`）
 
-在 GitHub Releases 的 **Assets** 中选择 `nacha-v0.2.0.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，再在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
+在 GitHub Releases 的 **Assets** 中选择 `nacha-v0.2.1.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，再在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
 
 ```sh
-"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/nacha-v0.2.0.tgz"
+"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/nacha-v0.2.1.tgz"
 ```
 
 ### 从源码安装
