@@ -14,7 +14,7 @@ Nacha 是为 DeepSeek Harness Desktop 开发的 CoC7 模组编辑器。你可以
 
 把这句话发给能操作本机终端的 AI：
 
-请按 https://github.com/grigri201/nacha-editor 的 README 安装 Nacha。优先使用 GitHub Releases 中的插件安装包。需要从源码构建时，再检查 Node.js 和 npm。安装后帮我确认 DSH 侧边栏能打开「模组编辑器」。
+> 请按 https://github.com/grigri201/nacha-editor 的 README 安装或升级 Nacha。优先从 GitHub Releases 的最新 `v*` 版本（不要选 `preview-*`）下载 `nacha-v*.tgz` 保存到长期目录（例如 `~/.dsh/nacha/packages/`）再安装到 DSH Desktop profile；仅在无法获取预构建包时再从源码构建。安装完成后核对 `~/.dsh/profiles/desktop/package.json` 中的 `nacha` 条目，并提醒我完全退出并重启 DSH Desktop 打开「模组编辑器」。
 
 ## 安装步骤
 
@@ -28,11 +28,22 @@ Nacha 要求 DSH Desktop `0.2.2` 或更高版本（`engines.dsh` 为 `>=0.2.2`�
 
 ### 已有插件安装包（`.tgz`）
 
-在 GitHub Releases 的 **Assets** 中选择 `nacha-v0.2.1.tgz`，或使用手头已有的插件包。把文件放在准备长期保留的位置，再在 macOS 终端运行下方命令，将最后一个参数换成安装包的实际绝对路径。[Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
+从 GitHub Releases 的最新 **`v*` 版本**（例如 `v0.2.1`，**不要选择 `preview-*` 试玩组件 Release**）的 **Assets** 下载 `nacha-v0.2.1.tgz`：[直接下载 v0.2.1](https://github.com/grigri201/nacha-editor/releases/download/v0.2.1/nacha-v0.2.1.tgz) · [Nacha 发行页面](https://github.com/grigri201/nacha-editor/releases)
+
+把 `.tgz` 保存到准备**长期保留**的固定目录（推荐 `~/.dsh/nacha/packages/nacha-v0.2.1.tgz`，避免放在 `/tmp/` 或可能被清理的下载目录；升级时保留新版本号文件名，不要原地覆盖旧路径的同名文件），再运行安装命令：
 
 ```sh
-"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" plugin --profile desktop add "/实际路径/nacha-v0.2.1.tgz"
+# 推荐先保存安装包到固定目录
+mkdir -p ~/.dsh/nacha/packages
+curl -fL "https://github.com/grigri201/nacha-editor/releases/download/v0.2.1/nacha-v0.2.1.tgz" \
+  -o "$HOME/.dsh/nacha/packages/nacha-v0.2.1.tgz"
+
+# macOS（如 dsh 已在 PATH 中可直接运行 `dsh plugin --profile desktop add ...`）
+"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" \
+  plugin --profile desktop add "$HOME/.dsh/nacha/packages/nacha-v0.2.1.tgz"
 ```
+
+如果 DSH Desktop 正在运行，安装或升级完成后请**完全退出并重新打开 DSH Desktop** 以加载新版本。
 
 ### 从源码安装
 
@@ -43,11 +54,12 @@ npm ci
 npm run install:dsh
 ```
 
-请保留生成的 `artifacts/` 目录，DSH 会引用其中的安装包。若脚本找不到 `dsh`，将 `DSH_CLI` 设为 DSH CLI 的绝对路径后重试。
+请保留生成的 `artifacts/` 目录，DSH 会引用其中的安装包。若脚本找不到 `dsh`，将 `DSH_CLI` 设为 DSH CLI 的绝对路径后重试。安装完成后，如 DSH Desktop 正在运行，请**完全退出并重新打开 DSH Desktop**。
 
 ### 确认安装成功
 
-在 DSH Desktop 的侧边栏点击 **模组编辑器**（英文为 **Module Editor**）。看到模组目录和创建草稿的入口，即表示安装成功。
+- **终端核对**：检查 `~/.dsh/profiles/desktop/package.json`，确认 `dependencies.nacha` 已指向新版本的 `nacha-v0.2.1.tgz` 绝对路径，且 `dsh.profile.bundles` 包含 `"nacha"`。
+- **桌面核对**：完全退出并重启 DSH Desktop 后，在左侧边栏点击 **模组编辑器**（英文为 **Module Editor**），看到模组目录和创建草稿入口即表示安装成功。
 
 ### 让本机其他 agent 连接 Nacha
 
@@ -61,7 +73,7 @@ npm run install:dsh
 
 首次在故事板选择 PDF 导出时，点击 **下载字体**。Nacha 会从 unpkg 下载约 56.6 MB 的中文字体，校验后保存到 `~/.dsh/nacha/fonts/`。之后故事板和聊天均可离线使用这些字体。下载中断后再次点击即可补齐缺失的文件。Markdown 导出可直接使用。
 
-在故事板点 **导出 → 模组预览**。首次使用时点击 **下载预览组件**，等待下载并校验保存到 `~/.dsh/nacha/preview/` 后即可离线使用；之后选择局域网地址和端口，点 **启动**，再用连接同一网络的手机扫码。浏览器凭二维码中的 key 进入模组选择页。草稿需要通过游戏发布校验并设定开局角色。游玩期间可继续编辑，重新启动预览即可使用最新草稿。
+在故事板右上角点 **导出模组** 图标并切换到 **模组预览** 标签页。首次使用时点击 **下载预览组件**（约 12.2 MB），等待下载进度完成并校验保存到 `~/.dsh/nacha/preview/` 后即可离线使用；之后选择局域网地址和端口，点 **启动**，再用连接同一网络的手机扫码。浏览器凭二维码中的 key 进入模组选择页。未完稿草稿也会按启动校验自动生成可玩快照（可在面板中查看兼容调整与修复建议）；游玩期间可继续编辑，重新启动预览即可使用最新草稿。
 
 关闭导出窗口后仍可游玩，再次打开「模组预览」可以取回二维码或关闭服务。关闭服务会清除快照和所有试玩存档。以同一局域网地址、端口重新启动同一模组，已扫码的浏览器会回到模组选择页。新浏览器需要扫描本次的二维码。
 
