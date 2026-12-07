@@ -1,15 +1,63 @@
 import {createServer} from 'node:http'
 import {randomBytes, randomUUID} from 'node:crypto'
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {open, stat} from 'node:fs/promises'
 import {homedir} from 'node:os'
-import {join} from 'node:path'
+import {isAbsolute, join} from 'node:path'
 import {Server} from '@modelcontextprotocol/sdk/server/index.js'
 import {StreamableHTTPServerTransport} from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import {CallToolRequestSchema, ListToolsRequestSchema} from '@modelcontextprotocol/sdk/types.js'
 import manifest from './package.json' with {type:'json'}
 
-const desktopTools = new Set(['editor_import_asset', 'editor_get_panel_state', 'editor_navigate_panel',
+const desktopTools = new Set(['editor_get_panel_state', 'editor_navigate_panel',
   'editor_control_playback', 'editor_manage_panel_edits'])
+
+function fileReadError(error) {
+  if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return Error('找不到指定的本地文件')
+  if (error?.code === 'EISDIR') return Error('请选择本地普通文件')
+  if (error?.code === 'EACCES' || error?.code === 'EPERM') return Error('没有权限读取指定文件')
+  return error
+}
+
+async function readLocalFile(path, limit, signal) {
+  signal?.throwIfAborted()
+  if (typeof path !== 'string' || !isAbsolute(path) || path.includes('\0')) throw Error('需要本地绝对文件路径')
+  let info
+  try {
+    info = await stat(path)
+  } catch (error) {
+    throw fileReadError(error)
+  }
+  if (!info.isFile()) throw Error('请选择本地普通文件')
+  if (info.size > limit) throw Error('单个资料超过配置的上传上限')
+  let handle
+  try {
+    handle = await open(path, 'r')
+  } catch (error) {
+    throw fileReadError(error)
+  }
+  try {
+    const opened = await handle.stat()
+    if (!opened.isFile()) throw Error('请选择本地普通文件')
+    if (opened.size > limit) throw Error('单个资料超过配置的上传上限')
+    const chunks = []
+    const chunkSize = 256 * 1024
+    let total = 0
+    while (true) {
+      signal?.throwIfAborted()
+      const remaining = limit - total
+      const buffer = Buffer.allocUnsafe(Math.min(chunkSize, remaining + 1))
+      const {bytesRead} = await handle.read(buffer, 0, buffer.length, null)
+      if (bytesRead === 0) break
+      total += bytesRead
+      if (total > limit) throw Error('单个资料超过配置的上传上限')
+      chunks.push(buffer.subarray(0, bytesRead))
+    }
+    return Buffer.concat(chunks, total)
+  } finally {
+    await handle.close()
+  }
+}
 
 function readToken() {
   const directory = join(homedir(), '.dsh', 'nacha')
@@ -35,7 +83,7 @@ export function mcpSession(workspace, sessionId) {
     try {
       if (!tool) throw Error('未知的 Nacha MCP 工具')
       const scope = {session:sessionId, signal,
-        readFile() {throw Error('请在 DSH 导入文件，MCP 配图使用已有 asset_id')},
+        readFile(path, limit) {return readLocalFile(path, limit, signal)},
         panelCall() {throw Error('请使用 module_id 读取故事板快照；实时窗口工具需要 DSH 会话')},
       }
       return await workspace.context.run(scope, () => tool.run(params.arguments ?? {}))
