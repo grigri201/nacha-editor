@@ -26,7 +26,7 @@ import {PhaseTimeSettings} from './storyboard-phase-time';
 import type {ModuleTime} from './time';
 
 const storageTypes=[{kind:'location',label:'位置',Icon:MapPin,unit:'个'},{kind:'actor',label:'角色',Icon:Users,unit:'位'}] as const;
-export type StoryboardSession={view?:View;timeline:TimelineView;actorOffsets?:ActorOffsets;objectOffsets?:ActorOffsets};
+export type StoryboardSession={view?:View;timeline:TimelineView;actorOffsets?:ActorOffsets;objectOffsets?:ActorOffsets;dialogueChoices?:Record<string,string>};
 export function Storyboard({moduleHeader,controls}:{moduleHeader:React.ReactNode;controls?:React.RefObject<BoardControls|null>}){
  const {d,catalog,ui,go,change,remove,notify,guard,storyboardSessions,encountersSupported}=useEditor();const localSessions=useRef(new Map<string,StoryboardSession>());const sessions=storyboardSessions||localSessions.current;
  const phase=d.phases.find(p=>p.id===ui.storyboardPhase)||d.phases[0];const key=d.id+':'+(phase?.id||'');
@@ -49,6 +49,17 @@ export function Storyboard({moduleHeader,controls}:{moduleHeader:React.ReactNode
  const index=useMemo(()=>indexCues(cues),[cues]);
  const previewKey=JSON.stringify([key,endMinute,route.switches]);
  const {stops}=schedule;
+ const dialogueChoices=useMemo(()=>{
+  const stored=session.dialogueChoices;
+  const map=new Map<number,string>();
+  if(!stored)return map;
+  for(const stop of stops){
+   if(!stop.branches.size)continue;
+   const choice=stored[route.trackAt(stop.minute)+':'+stop.minute];
+   if(choice&&stop.branches.has(choice))map.set(stop.minute,choice);
+  }
+  return map;
+ },[session.dialogueChoices,stops,route]);
  const lanes=useMemo(()=>({
   dialogue:activityLanes(schedule.activities.filter(a=>a.kind==='dialogue'),limit),
   action:activityLanes(schedule.activities.filter(a=>a.kind==='action'),limit)
@@ -56,13 +67,19 @@ export function Storyboard({moduleHeader,controls}:{moduleHeader:React.ReactNode
  const playback=useStoryboardPlayback(schedule);const stopPlayback=playback.stop;
  const [showIdleFrame,setShowIdleFrame]=useState(true);
  useEffect(()=>setShowIdleFrame(true),[previewKey]);
- const idle=useMemo(()=>showIdleFrame?activeAt(schedule,timeline.minute):[],[schedule,timeline.minute,showIdleFrame]);
+ const idle=useMemo(()=>showIdleFrame?activeAt(schedule,timeline.minute,dialogueChoices):[],[schedule,timeline.minute,showIdleFrame,dialogueChoices]);
  const idleFrame=useMemo(()=>speechAt(idle,timeline.minute),[idle,timeline.minute]);
  const frame=playback.status?playback.frame:idleFrame;
  const conditions=useMemo(()=>storyboardConditions(d,phase?.id??'',timeline.minute),[d,phase?.id,timeline.minute]);
  const activeActors=new Set(frame?.speech.map(line=>line.actor));
  for(const activity of playback.status?playback.active:idle)if(activity.actor)activeActors.add(activity.actor);
  const update=useCallback((patch:Partial<StoryboardSession>)=>{const old=sessions.get(key)!;sessions.set(key,{...old,...patch});setVersion(v=>v+1);},[sessions,key]);
+ const chooseDialogueBranch=useCallback((minute:number,branch:string)=>{
+  const slot=route.trackAt(minute)+':'+minute;
+  const next={...(sessions.get(key)?.dialogueChoices??{})};
+  if(branch)next[slot]=branch;else delete next[slot];
+  update({dialogueChoices:next});
+ },[route,sessions,key,update]);
  const changeTimeline=useCallback((timeline:TimelineView,manualSeek?:boolean)=>{
   if(manualSeek){stopPlayback();setShowIdleFrame(true);}
   update({timeline});
@@ -173,7 +190,7 @@ export function Storyboard({moduleHeader,controls}:{moduleHeader:React.ReactNode
     const current=sessions.get(key)![field]??{};
     update({[field]:{...current,[id]:{...current[id],[location]:offset}}});
    }} onRestore={restore} gestureOwner={gestureOwner} key={'canvas:'+phase.id} d={d} nodes={nodes} index={index} minute={timeline.minute} view={session.view} selected={(!encounters&&visiblePath?.id)||ui.selected} onView={view=>update({view})} onSelect={id=>go({selected:id})} onEdit={inspect} onOpenPath={openPath} onMove={(id,p)=>attempt(()=>change(n=>setNodePosition(n,phase.id,id,p)))} onHide={hide} onConnect={connect} onStorageHover={onStorageHover}>
-   <StoryboardTimeline phase={phase.id} trackAt={route.trackAt} lanes={lanes} stops={stops} endMinute={endMinute} markers={route.markers.filter(marker=>marker.at_minute<=limit)} switches={route.switches} activeTrack={route.trackAt(timeline.minute)} playback={playback} canPlay={stops.length>0} onPlay={playFromCursor} onStop={stopPreview} gestureOwner={gestureOwner} key={'timeline:'+phase.id} origin={board?.origin||null} viewportSpan={viewportSpan} onResize={setTimelineWidth} value={timeline} onChange={changeTimeline}/>
+   <StoryboardTimeline phase={phase.id} trackAt={route.trackAt} lanes={lanes} stops={stops} endMinute={endMinute} markers={route.markers.filter(marker=>marker.at_minute<=limit)} switches={route.switches} activeTrack={route.trackAt(timeline.minute)} dialogueChoices={dialogueChoices} onChooseDialogue={chooseDialogueBranch} playback={playback} canPlay={stops.length>0} onPlay={playFromCursor} onStop={stopPreview} gestureOwner={gestureOwner} key={'timeline:'+phase.id} origin={board?.origin||null} viewportSpan={viewportSpan} onResize={setTimelineWidth} value={timeline} onChange={changeTimeline}/>
    </StoryboardCanvas>
    <div className="sb-storage-tools">{storageTypes.map(({kind,label,Icon,unit})=>{const count=hidden.filter(n=>n.entity.kind===kind).length;return <button key={kind} data-sb-storage={kind} className={'sb-storage '+(boxHover===kind?'drop-active':'')} aria-expanded={box===kind} aria-controls={box===kind?'sb-storage-drawer':undefined} aria-label={`${label}，${count} ${unit}已收起`} onClick={()=>openStorage(kind)}><Icon size={28} weight="light"/><span className="sb-count">{count}</span><b>{label}</b></button>;})}{encountersSupported&&<button className="sb-storage" aria-label="本幕战斗与追逐" aria-expanded={!!encounters} onClick={()=>encounters?showEncounters(null):openEncounters()}><Sword size={28} weight="light"/><b>遭遇</b></button>}</div>
    {encounters&&<StoryboardEncounters phase={phase.id} origin={encounters} close={()=>showEncounters(null)}/>}

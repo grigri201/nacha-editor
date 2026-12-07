@@ -17,6 +17,7 @@
   --sb-brass: var(--border);
   --sb-ink: var(--text);
   --sb-serif: var(--dsw-font-family, system-ui, sans-serif);
+  --sb-dialogue-branch: light-dark(#0f766e, #67e8f9);
 }
 
 :root[data-editor-theme="dsh"] {
@@ -50,6 +51,10 @@
   .sb-activity-lanes.action .sb-activity-bar::before { border-inline-color: var(--canvas); }
   .sb-activity-bar[data-actor-match="true"]::before { outline-color: var(--text); }
   .sb-activity-detail h4 { color: var(--accent); }
+  .sb-timeline-branch.is-dialogue { border-color: color-mix(in srgb, var(--sb-dialogue-branch) 55%, var(--border)); background: color-mix(in srgb, var(--sb-dialogue-branch) 12%, var(--surface)); color: var(--sb-dialogue-branch); }
+  .sb-timeline-branch.is-mixed .sb-branch-icon-dialogue { color: var(--sb-dialogue-branch); }
+  .sb-dialogue-branches h4 { color: var(--sb-dialogue-branch); }
+  .sb-dialogue-branches .sb-branch-row>button[aria-pressed=true] { border-color: var(--sb-dialogue-branch); color: var(--sb-dialogue-branch); }
   .save-error, .buffer-warning { background: var(--surface); border: 1px solid currentColor; }
   button:hover:not(:disabled), .app--storyboard .sb-actor button:hover:not(:disabled):not(.sb-port) { background-color: var(--selection); }
   .sb-actor button:focus-visible { outline-color: var(--accent); }

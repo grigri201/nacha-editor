@@ -17,10 +17,11 @@ type TimelineProps={
  value:TimelineView;onChange:(view:TimelineView,manualSeek?:boolean)=>void;
  markers:TimeMarker[];stops:PlaybackStop[];lanes:{action:Activity[][];dialogue:Activity[][]};
  switches:{minute:number;track:string}[];activeTrack:string;
+ dialogueChoices:ReadonlyMap<number,string>;onChooseDialogue:(minute:number,branch:string)=>void;
  playback:ReturnType<typeof useStoryboardPlayback>;onPlay:()=>void;onStop:()=>void;canPlay:boolean;
 };
 export function StoryboardTimeline({phase,trackAt,endMinute,gestureOwner,origin,viewportSpan,onResize,value,onChange,
- markers,stops,lanes,switches,activeTrack,playback,onPlay,onStop,canPlay}:TimelineProps){
+ markers,stops,lanes,switches,activeTrack,dialogueChoices,onChooseDialogue,playback,onPlay,onStop,canPlay}:TimelineProps){
  const actions=playback.active.filter(a=>a.kind==='action');
  const scroller=useRef<HTMLDivElement>(null),surface=useRef<HTMLDivElement>(null),ruler=useRef<HTMLDivElement>(null);
  const [seeking,setSeeking]=useState(false);
@@ -119,8 +120,8 @@ export function StoryboardTimeline({phase,trackAt,endMinute,gestureOwner,origin,
      <div className="sb-timeline-grid" aria-hidden>{ticks.map(t=><i key={t.at} style={{left:position(t.at)}}/>)}
       {showPlayhead&&<span style={{left:playhead}}/>}
      </div>
-     <TimelineBranches markers={markers} stops={stops} start={value.start} span={span} width={width} origin={origin} onChoose={centerOn}/>
-     <ActivityLanes phase={phase} trackAt={trackAt} kind="dialogue" lanes={lanes.dialogue} start={value.start} span={span} limit={limit} origin={origin}/>
+     <TimelineBranches markers={markers} stops={stops} start={value.start} span={span} limit={limit} width={width} origin={origin} dialogueChoices={dialogueChoices} onChoose={centerOn} onChooseDialogue={onChooseDialogue}/>
+     <ActivityLanes phase={phase} trackAt={trackAt} kind="dialogue" lanes={lanes.dialogue} start={value.start} span={span} limit={limit} origin={origin} dialogueChoices={dialogueChoices}/>
      <div ref={ruler} className="sb-ruler" style={{backgroundSize:`${2*pixelsPerMinute}px 8px`,backgroundPositionX:-((origin?.minute_of_day??0)%2+value.start%2)*pixelsPerMinute}}
       onPointerDown={e=>begin(e)} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)}>
       <div className="sb-time-track"><div style={{width:Math.max(0,Math.min(width,playhead))}}/></div>

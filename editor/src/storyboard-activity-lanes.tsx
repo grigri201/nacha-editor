@@ -18,8 +18,8 @@ export function activityLanes(activities:Activity[],limit:number){
  return lanes;
 }
 
-export function ActivityLanes({lanes,kind,start,span,limit,origin,phase,trackAt}:{lanes:Activity[][];kind:'dialogue'|'action';phase:string;trackAt:(at:number)=>string;
- start:number;span:number;limit:number;origin:ModuleTime|null}){
+export function ActivityLanes({lanes,kind,start,span,limit,origin,phase,trackAt,dialogueChoices}:{lanes:Activity[][];kind:'dialogue'|'action';phase:string;trackAt:(at:number)=>string;
+ start:number;span:number;limit:number;origin:ModuleTime|null;dialogueChoices?:ReadonlyMap<number,string>}){
  const {d,ui}=useEditor();
  const selectedActor=d.entities.find(entity=>entity.id===ui.selected&&entity.kind==='actor');
  const [selectedId,setSelectedId]=useState<string|null>(null);
@@ -35,8 +35,10 @@ export function ActivityLanes({lanes,kind,start,span,limit,origin,phase,trackAt}
    const name=[activity.actorName,activity.label,activity.branch].filter(Boolean).join(' · ');
    const title=name+'｜'+timelineText(activity.start,origin,true)+' – '+timelineText(activity.end,origin,true)+'（'+(activity.end-activity.start)+' 分钟）';
    const actorMatch=selectedActor&&(activity.actor===selectedActor.id||activity.group?.members.includes(selectedActor.id)===true);
+   const selectedBranch=activity.branch?dialogueChoices?.get(activity.anchor):undefined;
+   const branchSelected=activity.branch&&selectedBranch!==undefined?selectedBranch===activity.branch:undefined;
    return <button type="button" aria-haspopup="dialog" aria-label={title} title={title} key={activity.id} className={'sb-activity-bar'+(activity.branch?' option':'')}
-    data-actor-match={actorMatch} aria-description={actorMatch?'与所选角色相关':undefined}
+    data-actor-match={actorMatch} data-branch-selected={branchSelected} aria-description={actorMatch?'与所选角色相关':undefined}
     onClick={event=>{event.currentTarget.focus({preventScroll:true});setSelectedId(activity.id);}}
     style={{left:(from-start)/span*100+'%',width:(to-from)/span*100+'%'}}/>;
   })}</div>)}

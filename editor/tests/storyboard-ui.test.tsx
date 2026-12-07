@@ -1031,14 +1031,17 @@ test('时间轴合并相邻分支，显示对白选项和线路，裁去幕结�
  assert.equal(icons.length,1);
  const icon=icons[0];
  assert.equal(icon.textContent,'4');
+ assert.equal(icon.getAttribute('data-branch-kind'),'mixed');
+ assert.ok(icon.querySelector('.sb-branch-icon-route'));
+ assert.ok(icon.querySelector('.sb-branch-icon-dialogue'));
  assert.match(icon.getAttribute('title')!,/甲路线.*乙路线/);
  assert.doesNotMatch(icon.getAttribute('title')!,/幕外线/);
  await click(icon);
  assert.equal(q('dialog h2').textContent,'时间轴分支');
- assert.equal(q('dialog ul').textContent,'甲路线乙路线');
+ assert.deepEqual([...mount.querySelectorAll('.sb-dialogue-branches .sb-branch-row>button>span')].map(el=>el.textContent),['跳过（不显示分支对白）','甲路线','乙路线']);
  assert.equal(q('[role=slider]').getAttribute('aria-valuenow'),'0');
  assert.equal(s.writes,0);
- await click(q('.sb-branch-row:nth-child(2)>button'));
+ await click(q('.sb-marker-branches .sb-branch-row:nth-child(2)>button'));
  assert.equal(mount.querySelector('dialog'),null);
  assert.equal(q('[role=slider]').getAttribute('aria-valuenow'),'8');
  assert.equal(q('.sb-active-track').textContent,'合成旁线');
@@ -1052,6 +1055,33 @@ test('时间轴合并相邻分支，显示对白选项和线路，裁去幕结�
  }
  return d;
 }));
+
+test('时间轴对白分支使用独立图标，支持点击切换静态预览且不写档',async()=>workspace(async s=>{
+ const icon=q('.sb-timeline-branch');
+ assert.equal(icon.getAttribute('data-branch-kind'),'dialogue');
+ assert.equal(icon.querySelector('.sb-branch-icon-route'),null);
+ assert.ok(icon.querySelector('.sb-branch-icon-dialogue'));
+ const pickDialogue=(name:string)=>click([...mount.querySelectorAll('.sb-dialogue-branches .sb-branch-row>button')].find(b=>b.querySelector('span')?.textContent===name)!);
+ await click(icon);
+ assert.equal(q('.sb-dialogue-branches .sb-branch-row>button').getAttribute('aria-pressed'),'true');
+ await pickDialogue('甲路线');
+ assert.equal(mount.querySelector('dialog'),null);
+ assert.equal(q('[role=slider]').getAttribute('aria-valuenow'),'11');
+ assert.equal(q('.sb-speech').textContent,'甲的分支');
+ assert.equal(mount.querySelectorAll('.sb-activity-bar.option[data-branch-selected="true"]').length,1);
+ assert.equal(mount.querySelectorAll('.sb-activity-bar.option[data-branch-selected="false"]').length,1);
+ assert.equal(s.writes,0);
+ await click(aria('第 2 幕：合成幕 B'));await click(aria('第 1 幕：合成幕 A'));
+ assert.equal(q('.sb-speech').textContent,'甲的分支');
+ await click(q('.sb-timeline-branch'));
+ assert.equal([...mount.querySelectorAll('.sb-dialogue-branches .sb-branch-row>button')].find(b=>b.querySelector('span')?.textContent==='甲路线')?.getAttribute('aria-pressed'),'true');
+ await pickDialogue('乙路线');
+ assert.equal(q('.sb-speech').textContent,'乙的分支');
+ await click(q('.sb-timeline-branch'));
+ await pickDialogue('跳过（不显示分支对白）');
+ assert.equal(mount.querySelector('.sb-speech'),null);
+ assert.equal(s.writes,0);
+},true,'storyboard',storyboardDialogueFixture));
 
 test('定位时刻支持已有时间点的分支条件，切换线路后可重开预览',async()=>workspace(async s=>{
  await click(q('.sb-current-time'));await input(field('距本幕起点的分钟数'),'60');
