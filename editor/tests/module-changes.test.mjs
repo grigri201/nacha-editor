@@ -135,3 +135,39 @@ test('通过工具删除当前已打开的模组后，故事板收到通知并�
   assert.ok(q('.module-home'));
   assert.match(q('.toast').textContent??'',new RegExp(moduleCreationFixture.title+'.*已被删除'));
 });
+
+test('module-changes SSE 发送保活心跳，且客户端断开后不影响后续保存广播',{timeout:5000},async()=>{
+  const {Store}=await import('../server-ts/store.ts');
+  const {documentValidator}=await import('../server-ts/model.ts');
+  const {authoringCatalog}=await import('../server-ts/catalog.ts');
+  const {createApp}=await import('../server-ts/app.ts');
+  const {mkdtempSync,rmSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const dir=mkdtempSync(join(tmpdir(),'nacha-sse-'));
+  const store=new Store(':memory:',documentValidator(authoringCatalog));
+  const stop=new AbortController();
+  try{
+    const app=createApp(store,dir,{shutdown:stop.signal,sseHeartbeatMs:25});
+    const abort=new AbortController();
+    const res=await app.fetch(new Request('http://nacha.internal/api/module-changes',{signal:abort.signal}));
+    assert.equal(res.status,200);
+    assert.equal(res.headers.get('content-type'),'text/event-stream');
+    const reader=res.body.getReader();
+    const first=new TextDecoder().decode((await reader.read()).value);
+    assert.equal(first,'data: list\n\n');
+    const keepalive=new TextDecoder().decode((await reader.read()).value);
+    assert.equal(keepalive,': keepalive\n\n');
+    abort.abort();
+    assert.equal((await reader.read()).done,true);
+    const created=await app.fetch(new Request('http://nacha.internal/api/modules',{
+      method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({title:'保活测试',location:'起始地点'}),
+    }));
+    assert.equal(created.status,200);
+  }finally{
+    stop.abort();
+    store.close();
+    rmSync(dir,{recursive:true,force:true});
+  }
+});

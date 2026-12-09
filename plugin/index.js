@@ -21,10 +21,11 @@ function getAuthentication(ctx) {
   return typeof auth?.authenticate === 'function' ? auth : undefined
 }
 
-export function registerStoryboardRoute(ctx, {channel, workspace, mcp, streams, restartDsh = createDshRestarter()}) {
+export function registerStoryboardRoute(ctx, {channel, workspace, mcp, streams, restartDsh = createDshRestarter(), heartbeatMs = 20000}) {
   const authentication = getAuthentication(ctx)
   const useWebServerAuth = Boolean(authentication)
   const serverVersion = typeof workspace?.version === 'string' && workspace.version ? workspace.version : undefined
+  const connections = new Map()
   const handler = async (req, res, peer) => {
     const parent = ctx.webServer.protocol + '//127.0.0.1:' + ctx.webServer.port
     const url = new URL(req.url, parent)
@@ -72,13 +73,64 @@ export function registerStoryboardRoute(ctx, {channel, workspace, mcp, streams, 
       const session = url.searchParams.get('session')
       if (!session || session.length > 200) return json(400, {error: '缺少会话'})
       if (url.pathname === prefix + 'events' && req.method === 'GET') {
-        res.writeHead(200, {'content-type': 'text/event-stream', 'cache-control': 'no-store'})
-        if (channel.panels.has(session)) return res.end('event: occupied\ndata: 1\n\n')
+        req.setTimeout?.(0)
+        res.setTimeout?.(0)
+        res.socket?.setTimeout?.(0)
+        res.writeHead(200, {
+          'content-type': 'text/event-stream',
+          'cache-control': 'no-store',
+          'connection': 'keep-alive',
+          'x-accel-buffering': 'no',
+        })
+        res.flushHeaders?.()
+        const clientId = url.searchParams.get('client')
+        if (channel.panels.has(session)) {
+          const existing = connections.get(session)
+          if (clientId && clientId.length <= 200 && existing && existing.clientId === clientId) {
+            existing.cleanup()
+            try { existing.res.end() } catch {}
+          } else {
+            return res.end('event: occupied\ndata: 1\n\n')
+          }
+        }
         const key = randomUUID()
-        const detach = channel.attach(session, key, call => res.write('data: ' + JSON.stringify(call) + '\n\n'))
+        let cleaned = false
+        let heartbeat
+        let detach = () => {}
+        const cleanup = () => {
+          if (cleaned) return
+          cleaned = true
+          if (heartbeat) {clearInterval(heartbeat); heartbeat = undefined}
+          if (connections.get(session)?.res === res) connections.delete(session)
+          detach()
+          streams.delete(res)
+        }
+        const write = chunk => {
+          if (cleaned || res.destroyed || res.writableEnded) {
+            cleanup()
+            return false
+          }
+          try {
+            res.write(chunk)
+            return true
+          } catch {
+            cleanup()
+            return false
+          }
+        }
+        detach = channel.attach(session, key, call => {
+          if (!write('data: ' + JSON.stringify(call) + '\n\n')) throw Error('故事板连接已中断')
+        })
+        connections.set(session, {clientId: clientId && clientId.length <= 200 ? clientId : null, cleanup, res})
         streams.add(res)
-        res.on('close', () => {detach(); streams.delete(res)})
-        res.write('event: owner\ndata: ' + key + '\n\n')
+        res.on?.('close', cleanup)
+        res.on?.('finish', cleanup)
+        res.on?.('error', cleanup)
+        if (heartbeatMs > 0) {
+          heartbeat = setInterval(() => {write(': keepalive\n\n')}, heartbeatMs)
+          heartbeat.unref?.()
+        }
+        write('retry: 1000\nevent: owner\ndata: ' + key + '\n\n')
         return
       }
       if (url.pathname === prefix + 'reply' && req.method === 'POST') {

@@ -29,12 +29,17 @@ export function installModuleStreams(t:TestContext) {
       this.onerror?.();
     }
     async deliver() {
-      const frame=await (await this.reader).read();
-      assert.equal(frame.done,false);
-      const match=/^data: (.+)\n\n$/.exec(new TextDecoder().decode(frame.value));
-      assert.ok(match);
-      this.onmessage?.({data:match[1]});
-      return match[1];
+      const reader=await this.reader;
+      while(true) {
+        const frame=await reader.read();
+        assert.equal(frame.done,false);
+        const text=new TextDecoder().decode(frame.value);
+        if(text.startsWith(':'))continue;
+        const match=/^data: (.+)\n\n$/.exec(text);
+        assert.ok(match);
+        this.onmessage?.({data:match[1]});
+        return match[1];
+      }
     }
     close(){this.readyState=PanelStream.CLOSED;this.connection.abort();active.delete(this.scope);}
   }
