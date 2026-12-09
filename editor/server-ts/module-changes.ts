@@ -2,7 +2,7 @@ import type {Hono} from 'hono';
 import {revision,type Store} from './store.js';
 
 /** Subscribers receive the current revision on connect, including after a missed notification. */
-export function registerModuleChanges(app:Hono,store:Store,shutdown?:AbortSignal,heartbeatMs = 20000) {
+export function registerModuleChanges(app:Hono,store:Store,shutdown?:AbortSignal,heartbeatMs = 15000) {
   const listeners=new Set<(id:string,revision:string)=>void>();
   const encoder=new TextEncoder();
   app.get('/api/module-changes',c=>{

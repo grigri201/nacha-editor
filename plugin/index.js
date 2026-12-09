@@ -21,7 +21,7 @@ function getAuthentication(ctx) {
   return typeof auth?.authenticate === 'function' ? auth : undefined
 }
 
-export function registerStoryboardRoute(ctx, {channel, workspace, mcp, streams, restartDsh = createDshRestarter(), heartbeatMs = 20000}) {
+export function registerStoryboardRoute(ctx, {channel, workspace, mcp, streams, restartDsh = createDshRestarter(), heartbeatMs = 15000}) {
   const authentication = getAuthentication(ctx)
   const useWebServerAuth = Boolean(authentication)
   const serverVersion = typeof workspace?.version === 'string' && workspace.version ? workspace.version : undefined
