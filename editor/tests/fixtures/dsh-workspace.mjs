@@ -11,14 +11,27 @@ export async function dshWorkspace(test, ids = ['alpha','beta','shared']) {
   const {window} = dom
   const streams = []
   class Events extends window.EventTarget {
+    static CONNECTING = 0
+    static OPEN = 1
+    static CLOSED = 2
     constructor(url) {
       super()
-      this.id = new URL(url,window.location.origin).searchParams.get('session')
+      const parsed = new URL(url,window.location.origin)
+      this.url = url
+      this.id = parsed.searchParams.get('session')
+      this.clientId = parsed.searchParams.get('client')
+      this.readyState = Events.CONNECTING
       streams.push(this)
-      queueMicrotask(() => {if (!this.closed) this.dispatchEvent(new window.MessageEvent('owner',{data:'key-' + this.id}))})
+      queueMicrotask(() => {
+        if (!this.closed) {
+          this.readyState = Events.OPEN
+          this.dispatchEvent(new window.MessageEvent('owner',{data:'key-' + this.id}))
+        }
+      })
     }
-    close() {this.closed = true}
+    close() {this.closed = true; this.readyState = Events.CLOSED}
   }
+  window.EventSource = Events
   const originals = new Map()
   for (const [key,value] of Object.entries({window, document:window.document, IS_REACT_ACT_ENVIRONMENT:true, EventSource:Events})) {
     originals.set(key, Object.getOwnPropertyDescriptor(globalThis,key))

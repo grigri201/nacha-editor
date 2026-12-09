@@ -670,3 +670,166 @@ test('DSH route exposes server version header and authenticated restart-dsh endp
   await forwardEditorApi(async () => new Response(null, {status:204}), '/api/health', {method:'GET', headers:{}}, resMock, '0.2.0+fallback')
   assert.equal(forwardedHeaders['x-nacha-version'], '0.2.0+fallback')
 })
+
+test('SSE events disable timeouts, send keepalives, recover half-open reconnects, and forward SSE headers', async () => {
+  const {EventEmitter} = await import('node:events')
+  const {registerStoryboardRoute} = await import('../../plugin/index.js')
+  const {forwardEditorApi} = await import('../../plugin/panel-host.js')
+
+  let registered
+  const desktopPeer = {id:'desktop-peer'}
+  const auth = {authenticate: ({headers}) => headers.cookie === 'dsh-desktop-session=ok' ? {peer:desktopPeer} : {rejection:401}}
+  const ctx = {
+    webServer: {protocol:'http:', port:4321, register(route) {registered = route; return () => {}}},
+    connection: {},
+    tools: {get: () => undefined},
+    get: key => key === 'connection.authentication' ? auth : undefined,
+  }
+  const channel = new BoardChannel()
+  const streams = new Set()
+  registerStoryboardRoute(ctx, {
+    channel,
+    workspace: {fetch: async () => new Response(null, {status:404})},
+    mcp: {status: () => ({state:'off'})},
+    streams,
+    heartbeatMs: 25,
+  })
+
+  function openEvents(query) {
+    const reqTimeouts = [], resTimeouts = [], sockTimeouts = [], chunks = []
+    let status, headers = {}, flushed = false, ended = false
+    const req = {
+      method:'GET',
+      url:'/solo-trpg-storyboard/events?' + query,
+      headers:{host:'127.0.0.1:4321', origin:'http://127.0.0.1:4321', 'sec-fetch-site':'same-origin', cookie:'dsh-desktop-session=ok'},
+      setTimeout(ms) {reqTimeouts.push(ms)},
+    }
+    const res = Object.assign(new EventEmitter(), {
+      headersSent:false, destroyed:false, writableEnded:false,
+      socket:{setTimeout(ms) {sockTimeouts.push(ms)}},
+      setTimeout(ms) {resTimeouts.push(ms)},
+      flushHeaders() {flushed = true},
+      writeHead(code, h = {}) {status = code; headers = h; this.headersSent = true; return this},
+      write(chunk) {chunks.push(String(chunk)); return true},
+      end(chunk = '') {
+        if (chunk) chunks.push(String(chunk))
+        ended = true
+        this.writableEnded = true
+        this.emit('finish')
+        this.emit('close')
+      },
+    })
+    return {
+      run: () => registered.handler(req, res, desktopPeer),
+      req, res, chunks,
+      get status() {return status},
+      get headers() {return headers},
+      get flushed() {return flushed},
+      get ended() {return ended},
+      reqTimeouts, resTimeouts, sockTimeouts,
+    }
+  }
+
+  const first = openEvents('session=alpha&client=win-1')
+  await first.run()
+  assert.equal(first.status, 200)
+  assert.equal(first.headers['content-type'], 'text/event-stream')
+  assert.equal(first.headers['connection'], 'keep-alive')
+  assert.equal(first.headers['x-accel-buffering'], 'no')
+  assert.equal(first.flushed, true)
+  assert.deepEqual(first.reqTimeouts, [0])
+  assert.deepEqual(first.resTimeouts, [0])
+  assert.deepEqual(first.sockTimeouts, [0])
+  assert.match(first.chunks[0], /^retry: 1000\nevent: owner\ndata: [0-9a-f-]+\n\n$/)
+
+  // Wait for at least one keepalive comment.
+  await new Promise(resolve => setTimeout(resolve, 75))
+  assert.ok(first.chunks.some(c => c === ': keepalive\n\n'))
+
+  // A different window for the same session is still rejected as occupied.
+  const other = openEvents('session=alpha&client=win-2')
+  await other.run()
+  assert.equal(other.ended, true)
+  assert.equal(other.chunks.join(''), 'event: occupied\ndata: 1\n\n')
+  assert.equal(channel.panels.has('alpha'), true)
+
+  // Reconnect from the same window replaces a half-open connection cleanly.
+  const reconnected = openEvents('session=alpha&client=win-1')
+  await reconnected.run()
+  assert.equal(first.ended, true)
+  assert.equal(reconnected.ended, false)
+  assert.match(reconnected.chunks[0], /^retry: 1000\nevent: owner\ndata: [0-9a-f-]+\n\n$/)
+  assert.notEqual(reconnected.chunks[0], first.chunks[0])
+  assert.equal(streams.size, 1)
+
+  // An error on the response tears down the panel and stops heartbeats.
+  reconnected.res.emit('error', new Error('ECONNRESET'))
+  assert.equal(channel.panels.has('alpha'), false)
+  assert.equal(streams.size, 0)
+  const countAfterError = reconnected.chunks.length
+  await new Promise(resolve => setTimeout(resolve, 60))
+  assert.equal(reconnected.chunks.length, countAfterError)
+
+  // forwardEditorApi disables timeouts and sets keep-alive headers for SSE responses.
+  let sseHeaders, sseFlushed = false, sseReqTimeout, sseResTimeout, sseSockTimeout
+  const sseRes = Object.assign(new EventEmitter(), {
+    socket:{setTimeout(ms) {sseSockTimeout = ms}},
+    setTimeout(ms) {sseResTimeout = ms},
+    flushHeaders() {sseFlushed = true},
+    writeHead(_status, h) {sseHeaders = h},
+    end() {},
+  })
+  await forwardEditorApi(
+    async () => new Response(null, {status:200, headers:{'content-type':'text/event-stream'}}),
+    '/api/module-changes',
+    {method:'GET', headers:{}, setTimeout(ms) {sseReqTimeout = ms}},
+    sseRes,
+  )
+  assert.equal(sseFlushed, true)
+  assert.equal(sseReqTimeout, 0)
+  assert.equal(sseResTimeout, 0)
+  assert.equal(sseSockTimeout, 0)
+  assert.equal(sseHeaders['connection'], 'keep-alive')
+  assert.equal(sseHeaders['x-accel-buffering'], 'no')
+})
+
+test('transient EventSource reconnects do not flash a banner, and persistent disconnects use a non-reflowing overlay', async t => {
+  const {window, get, streams, mount, toggle} = await dshWorkspace(t)
+  await mount()
+  await toggle()
+  const stream = streams.at(-1)
+  assert.ok(stream.clientId && stream.clientId.length > 0)
+  assert.equal(get('[role="alert"]'), null)
+  const frame = get('iframe')
+  assert.ok(frame)
+  assert.equal(get('textarea').dataset.session, 'alpha')
+
+  // Transient disconnect while EventSource is automatically reconnecting (CONNECTING):
+  // no immediate alert banner and chat stays mounted if owner recovers quickly.
+  stream.readyState = window.EventSource.CONNECTING
+  await act(async () => {stream.onerror()})
+  assert.equal(get('[role="alert"]'), null)
+  assert.equal(get('textarea').dataset.session, 'alpha')
+
+  stream.readyState = window.EventSource.OPEN
+  await act(async () => {stream.dispatchEvent(new window.MessageEvent('owner', {data:'key-alpha-2'}))})
+  assert.equal(get('[role="alert"]'), null)
+  assert.equal(get('textarea').dataset.session, 'alpha')
+
+  // Permanent disconnect (CLOSED): overlay alert appears immediately without hiding the iframe.
+  stream.readyState = window.EventSource.CLOSED
+  await act(async () => {stream.onerror()})
+  const alert = get('[role="alert"]')
+  assert.ok(alert)
+  assert.ok(alert.classList.contains('trpg-note--overlay'))
+  assert.match(alert.textContent, /连接中断/)
+  assert.equal(get('iframe'), frame)
+  assert.equal(frame.hidden, false)
+  assert.equal(get('textarea'), null)
+
+  // Recovery clears the overlay and restores the chat.
+  stream.readyState = window.EventSource.OPEN
+  await act(async () => {stream.dispatchEvent(new window.MessageEvent('owner', {data:'key-alpha-3'}))})
+  assert.equal(get('[role="alert"]'), null)
+  assert.equal(get('textarea').dataset.session, 'alpha')
+})
