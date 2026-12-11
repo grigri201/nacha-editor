@@ -25,13 +25,14 @@ const advice:Record<string,string>={
   RULE_CATALOG:'校验模组的规则目录，再核对角色和检定使用的技能。',
   UNREADABLE_PACKAGE:'模组包无法解析。检查草稿结构并重新生成预览快照。',
   CONDITION:'补齐条件类型、参数和引用，并检查嵌套条件是否完整。',
+  ACTION_HOTSPOT:'检查行动的 hotspot 字段：仅允许 {x, y}（0–100 有限数字）或 null，不得用于移动类行动，且 visibility 须限定在对应地点。',
   JSON_OBJECT:'检查要求填写对象的位置，修复空值、数组或其他类型的值。',
   JSON_ARRAY:'检查记录集合与列表字段，将数据恢复为对应的数组结构。',
   JSON_STRING:'核对文本字段与引用键的值，恢复为有效字符串。',
   ENGINE_VALIDATION:'游戏引擎未能定位到单条草稿记录。请在 Nacha 运行完整校验，先处理首个错误，再重新校验。',
 };
 const schemaParts=new Set(('entities placements paths texts information routes actions events endings keywords answers dialogue_links checks annotations notes sources assets investigators actor_schedules phases storyboards storyboard_nodes storyboard_cues storyboard_markers encounters '+
-  'id format_version rule_id title summary opening start rule_config rule_catalog revision name description description_ref epilogue_ref conditions condition priority actor location phase time characters presets initial attributes skills properties plan steps branches key kind body body_ref from to subject source target information entity item items holder states value text text_ref trigger effects args exit interlude card custom scene_image_asset portrait_asset item_image_asset day minute_of_day predicate phase_scope phase_ids').split(' '));
+  'id format_version rule_id title summary opening start rule_config rule_catalog revision name description description_ref epilogue_ref conditions condition priority actor location phase time characters presets initial attributes skills properties plan steps branches key kind body body_ref from to subject source target information entity item items holder states value text text_ref trigger effects args exit interlude card custom scene_image_asset portrait_asset item_image_asset hotspot day minute_of_day predicate phase_scope phase_ids').split(' '));
 function schemaPath(path:string){
   const parts:string[]=[];
   for(const part of path.split('/').slice(1)){

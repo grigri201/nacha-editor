@@ -6,6 +6,7 @@ import {buildExport} from '../src/export-bundle.js';
 import {createReadStream,statSync} from 'node:fs';
 import {Readable} from 'node:stream';
 import {saveExport} from './export-files.js';
+import {exportModuleArchive,importModuleArchive} from './module-archive.js';
 /** Editor HTTP adapter. Construction does not bind a port or create another instance. */
 import { HTTPException } from 'hono/http-exception';
 import { Hono } from 'hono';
@@ -23,8 +24,8 @@ import { search } from './search.js';
 import { deletionImpact } from './author-queries.js';
 import { registerModuleChanges } from './module-changes.js';
 import { VERSION_HEADER, compiledServerVersion } from '../shared/build-version.js';
-const storyboardCapabilities = ['storyboard','storyboard_scene','storyboard_objects','storyboard_images','storyboard_encounters','storyboard_truth','storyboard_live_views','storyboard_window_controls','module_change_events'];
-export const CAPABILITIES = ['phase_exit','rule_catalog_snapshot','dialogue_objects','phases','actor_schedules','initial_placement','deletion_impact','module_export','module_preview','lossless_draft_numbers',...storyboardCapabilities];
+const storyboardCapabilities = ['storyboard','storyboard_scene','storyboard_objects','storyboard_images','storyboard_hotspots','storyboard_encounters','storyboard_truth','storyboard_live_views','storyboard_window_controls','module_change_events'];
+export const CAPABILITIES = ['phase_exit','rule_catalog_snapshot','dialogue_objects','phases','actor_schedules','initial_placement','deletion_impact','module_export','module_archive','module_preview','lossless_draft_numbers',...storyboardCapabilities];
 const json = (value:unknown,status = 200) => new Response(encode(value as JsonValue,false),{status,headers:{'content-type':'application/json'}});
 async function* chunks(request:Request) {if (!request.body) return; const reader = request.body.getReader(); try {while (true) {const {done,value} = await reader.read(); if (done) return; yield value;}} finally {reader.releaseLock();}}
 async function body(request:Request):Promise<JsonValue> {
@@ -46,7 +47,8 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
     [/^\/api\/modules\/[^/]+\/preview$/,['GET','POST','DELETE']],
     [/^\/api\/preview-runtime$/,['GET','POST']],
     [/^\/api\/pdf-fonts$/,['GET','POST']], [/^\/api\/modules\/[^/]+\/pdf$/,['POST']],
-    [/^\/api\/modules$/,['GET','POST']], [/^\/api\/modules\/[^/]+$/,['GET','PUT','DELETE']],
+    [/^\/api\/modules$/,['GET','POST']], [/^\/api\/modules\/import$/,['POST']], [/^\/api\/modules\/[^/]+$/,['GET','PUT','DELETE']],
+    [/^\/api\/modules\/[^/]+\/archive$/,['POST']],
     [/^\/api\/modules\/[^/]+\/exports$/,['POST']], [/^\/api\/modules\/[^/]+\/exports\/[^/]+$/,['GET']],
     [/^\/api\/modules\/[^/]+\/(?:files|images)$/,['POST']], [/^\/api\/modules\/[^/]+\/files\/[^/]+(?:\/page)?$/,['GET']],
     [/^\/api\/modules\/[^/]+\/search$/,['GET']], [/^\/api\/modules\/[^/]+\/deletion-impact\/[^/]+$/,['GET']],
@@ -103,6 +105,22 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
     const doc=store.create(value.title,value.summary,value.location,value.opening);
     moduleChanged(text(doc.id),revision(doc));
     return json(doc);
+  });
+  app.post('/api/modules/import',async c => {
+    const titleParam=c.req.query('title');
+    const imported=await importModuleArchive(store,files,chunks(c.req.raw),titleParam!==undefined?{title:titleParam}:{});
+    moduleChanged(imported.id,imported.revision);
+    return json(imported,201);
+  });
+  app.post('/api/modules/:mid/archive',async c => {
+    const expected=c.req.header('if-match')?.replace(/^"+|"+$/g,'');
+    if(!expected)throw new Invalid('/revision','请先读取最新模组版本',428);
+    const archive=await exportModuleArchive(store,files,c.req.param('mid'),{expectedRevision:expected,appVersion:serverVersion});
+    return new Response(new Uint8Array(archive.bytes),{headers:{
+      'Content-Type':'application/zip',
+      'Content-Length':String(archive.bytes.byteLength),
+      'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(archive.filename).replace(/[!'()*]/g,ch=>'%'+ch.charCodeAt(0).toString(16).toUpperCase()),
+    }});
   });
   app.get('/api/modules/:mid',c => {
     const mid = c.req.param('mid'),document = store.load(mid),{issues} = store.validate(document);

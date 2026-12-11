@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateStoryboard,projectStoryboard } from '../../server-ts/storyboard.js';
 import { storyboardDocument,referenceCheck } from '../fixtures/storyboard-document.js';
-import { copy } from '../../server-ts/document.js';
+import { copy,Invalid } from '../../server-ts/document.js';
+import { compileModule } from '../../server-ts/preview-compiler.js';
+import { openEditorStore } from '../../server-ts/local.js';
+import { ManagedFiles } from '../../server-ts/files.js';
+import { previewSnapshot } from '../../server-ts/preview.js';
+import { publicationDocument } from '../fixtures/preview-publication.js';
+import { clearActionHotspot,clientToHotspotPercent,hotspotDiagnostics,scopeVisibilityToLocation,setActionHotspot } from '../../shared/action-hotspots.js';
 import { object,list,text } from '../../../packages/contracts/json-data.js';
 import { JsonFloat } from '../../../packages/contracts/codec.js';
 test('storyboard validates authoring structure and projects only records up to requested time',() => {
@@ -128,4 +134,105 @@ test('故事板拒绝无效的行动耗时和错误的场景配图或描述归�
   list(doc.storyboard_cues).push(cue);assert.throws(validate,/地点节点/);
   cue.node=locationNode.id!;validate();
   list(doc.storyboard_cues).push({...cue,id:'duplicate'});assert.throws(validate,/一条场景描述/);
+});
+
+test('actions[].hotspot 严格遵循 nacha-player 契约：0–100 校验、非移动与地点可见性检查、编译透传及预览容错',()=>{
+  const store=openEditorStore(':memory:');
+  try {
+    const {doc,location:room}=publicationDocument();
+    const action=object(list(doc.actions)[0]);
+    action.name='停止的座钟';
+    action.visibility={predicate:'at',location:room.id!};
+    action.hotspot={x:71,y:46};
+    assert.deepEqual(store.validate(doc).issues,[]);
+    const compiled=compileModule(doc,'1.0.0',store.validate);
+    assert.equal(compiled.ready,true);
+    const compiledAction=object(list(object(compiled.package).actions)[0]);
+    assert.deepEqual(compiledAction.hotspot,{x:71,y:46});
+    assert.equal(compiledAction.label,'停止的座钟');
+
+    // Accepts 1-decimal JsonFloat and null (omitted in compiled package)
+    action.hotspot={x:new JsonFloat(71.5),y:0};
+    assert.deepEqual(store.validate(doc).issues,[]);
+    assert.deepEqual(object(list(object(compileModule(doc,'1.0.0',store.validate).package).actions)[0]).hotspot,{x:new JsonFloat(71.5),y:0});
+    action.hotspot=null;
+    assert.deepEqual(store.validate(doc).issues,[]);
+    assert.equal('hotspot' in object(list(object(compileModule(doc,'1.0.0',store.validate).package).actions)[0]),false);
+
+    // Rejects extra keys, out-of-range, non-numeric, or malformed hotspot with code ACTION_HOTSPOT
+    for (const invalid of [{x:10,y:20,radius:5},{x:10,y:20,label:'钟'},{x:-0.1,y:50},{x:100.1,y:50},{x:50,y:-1},{x:50,y:101},{x:'71',y:46},{x:true,y:46},{x:71},[],'71,46']) {
+      action.hotspot=invalid;
+      assert.throws(()=>store.validate(doc),(err:unknown)=>err instanceof Invalid && err.code==='ACTION_HOTSPOT',JSON.stringify(invalid));
+      const failed=compileModule(doc,'1.0.0',store.validate);
+      assert.equal(failed.ready,false);
+      assert.equal(object(list(failed.conflicts)[0]).code,'ACTION_HOTSPOT');
+    }
+
+    // Visibility must be restricted to a single location
+    action.hotspot={x:71,y:46};
+    action.visibility={predicate:'always'};
+    const visIssues=store.validate(doc).issues;
+    assert.ok(visIssues.some(i=>i.code==='ACTION_HOTSPOT' && i.path==='/actions/0/hotspot'));
+    const visCompiled=compileModule(doc,'1.0.0',store.validate);
+    assert.equal(visCompiled.ready,false);
+    assert.ok(list(visCompiled.conflicts).map(object).some(c=>c.code==='ACTION_HOTSPOT'));
+
+    // Preview recovery strips invalid hotspot without losing the action itself
+    const files=new ManagedFiles(store,'.');
+    const snapshot=previewSnapshot(doc,store,files);
+    assert.equal(snapshot.basicMode,false);
+    assert.equal(JSON.parse(snapshot.module).actions.length,1);
+    assert.equal(JSON.parse(snapshot.module).actions[0].hotspot,undefined);
+    assert.ok(snapshot.notes.some(n=>n.includes('行动热区')));
+
+    // Compound `all` visibility containing `at` is accepted
+    action.visibility={predicate:'all',items:[{predicate:'at',location:room.id!},{predicate:'always'}]};
+    assert.deepEqual(store.validate(doc).issues,[]);
+
+    // Movement actions (move or world.relocate) cannot carry hotspot
+    const moveDoc=copy(doc);
+    const moveAction=object(list(moveDoc.actions)[0]);
+    object(object(list(object(moveAction.plan).steps)[0]).branches).automatic={text:'离开房间',effects:[{op:'move',args:{destination:room.id!}}]};
+    assert.ok(store.validate(moveDoc).issues.some(i=>i.code==='ACTION_HOTSPOT' && i.message.includes('移动类行动')));
+    const relocateDoc=copy(doc);
+    const relocateAction=object(list(relocateDoc.actions)[0]);
+    object(object(list(object(relocateAction.plan).steps)[0]).branches).automatic={text:'传送',effects:[{op:'mechanism',args:{code:'world.relocate',parameters:{destination:room.id!,eligibility:{predicate:'always'}}}}]};
+    assert.ok(store.validate(relocateDoc).issues.some(i=>i.code==='ACTION_HOTSPOT' && i.message.includes('移动类行动')));
+  } finally {
+    store.close();
+  }
+
+  // Storyboard projection exposes location hotspots and object operation hotspots
+  const {doc:sbDoc,phase,location}=storyboardDocument();
+  list(sbDoc.entities).push({id:'clock',kind:'object',name:'座钟',initial:{location:location.id!}});
+  sbDoc.actions=[{
+    id:'inspect-clock',name:'停止的座钟',subject:'clock',
+    visibility:{predicate:'at',location:location.id!},conditions:{predicate:'always'},
+    hotspot:{x:71,y:46},
+    plan:{format_version:1,steps:[{key:'s1',branches:{automatic:{text:'指针停在 11:45。',effects:[]}}}]},
+  }];
+  const projected=object(projectStoryboard(sbDoc,text(phase.id),0,text(location.id)).scene);
+  assert.deepEqual(projected.hotspots,[{id:'inspect-clock',label:'停止的座钟',subject:'clock',hotspot:{x:71,y:46}}]);
+  assert.deepEqual(object(list(object(list(projected.objects)[0]).operations)[0]).hotspot,{x:71,y:46});
+
+  // Shared helper utilities: percentage conversion, visibility scoping, mutation, and diagnostics
+  assert.deepEqual(clientToHotspotPercent(284,184,{left:0,top:0,width:400,height:400}),{x:71,y:46});
+  assert.deepEqual(scopeVisibilityToLocation({predicate:'always'},text(location.id)),{predicate:'at',location:location.id});
+  const mutable=copy(sbDoc);
+  object(list(mutable.actions)[0]).visibility={predicate:'always'};
+  assert.deepEqual(setActionHotspot(mutable,'inspect-clock',{x:71.24,y:45.86},text(location.id)),{x:71.2,y:45.9});
+  assert.deepEqual(object(list(mutable.actions)[0]).visibility,{predicate:'at',location:location.id});
+  assert.equal(clearActionHotspot(mutable,'inspect-clock'),true);
+  assert.equal('hotspot' in object(list(mutable.actions)[0]),false);
+
+  const diag=hotspotDiagnostics([
+    {id:'a',label:'边缘热区名称过长',hotspot:{x:4,y:50}},
+    {id:'b',label:'座钟',hotspot:{x:50,y:50}},
+    {id:'c',label:'茶杯',hotspot:{x:55,y:56}},
+  ]);
+  assert.equal(diag.outsideMargin.has('a'),true);
+  assert.equal(diag.longLabels.has('a'),true);
+  assert.equal(diag.overlapping.has('b'),true);
+  assert.equal(diag.overlapping.has('c'),true);
+  assert.equal(diag.warnings.length,3);
 });

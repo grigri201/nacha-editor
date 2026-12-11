@@ -9,7 +9,7 @@ import { extractPdf } from './pdf.js';
 import type { Store } from './store.js';
 function canonical(path:string):string {try {return realpathSync(path);} catch(error) {if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; const parent = dirname(path); return parent === path ? path : join(canonical(parent),basename(path));}}
 const within = (base:string,path:string) => {const rel = relative(base,path); return rel !== '..' && !rel.startsWith('..'+sep) && !isAbsolute(rel);};
-function mime(data:Uint8Array):string|null {
+export function detectMime(data:Uint8Array):string|null {
   const b = Buffer.from(data.buffer,data.byteOffset,data.byteLength);
   if (b.subarray(0,5).equals(Buffer.from('%PDF-'))) return 'application/pdf';
   if (b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return 'image/png';
@@ -42,7 +42,7 @@ export class ManagedFiles {
     if ([...name].length > 255 || /[/\\\0\r\n]/.test(name)) throw new Invalid('/file','文件名不合法');
     let size = 0; const pieces:Uint8Array[] = [];
     for await (const chunk of chunks) {size += chunk.length; if (size > this.maxUpload) throw new Invalid('/file','单个资料超过配置的上传上限',413); pieces.push(chunk.slice());}
-    const data = Buffer.concat(pieces),type = mime(data); if (!type) throw new Invalid('/file','仅接受 PDF、PNG、JPEG、GIF、WebP 文件');
+    const data = Buffer.concat(pieces),type = detectMime(data); if (!type) throw new Invalid('/file','仅接受 PDF、PNG、JPEG、GIF、WebP 文件');
     const digest = sha256(data);
     if (imageOnly) {
       if (!type.startsWith('image/')) throw new Invalid('/file','请选择 PNG、JPEG、GIF 或 WebP 图片');
@@ -66,6 +66,20 @@ export class ManagedFiles {
     const meta = this.metadata(mid,fid),path = this.path(mid,fid); let exists = false;
     try {exists = statSync(path).isFile();} catch(error) {if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;}
     if (!exists) throw new Invalid('/file','受管文件缺失，请重新添加',404); return {path,mime:text(meta.mime),name:text(meta.name)};
+  }
+  async extractPdfPages(data:Uint8Array):Promise<{pages:string[];status:string}> {
+    try {
+      const pages = await this.pdf(data);
+      return {pages,status:pages.some(p => p.trim()) ? 'text' : 'no_text'};
+    } catch {
+      return {pages:[],status:'unreadable'};
+    }
+  }
+  writeImportedFile(mid:string,fid:string,data:Uint8Array):void {
+    const path = this.path(mid,fid);
+    mkdirSync(dirname(path),{recursive:true});
+    const fd = openSync(path,'wx');
+    try {writeFileSync(fd,data); fsyncSync(fd);} finally {closeSync(fd);}
   }
   removeModule(mid:string):void {
     if (!UUID.test(mid)) return;

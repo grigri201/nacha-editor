@@ -93,6 +93,9 @@ function repairConflicts(doc:JsonObject,issues:JsonObject[],notes:Set<string>){
     if(collection==='entities' && ['scene_image_asset','portrait_asset','item_image_asset'].includes(field) && row[field]){
       delete row[field];notes.add(why+'；仅略过此配图。');changed=true;continue;
     }
+    if(collection==='actions' && field==='hotspot' && 'hotspot' in row){
+      delete row.hotspot;notes.add(why+'；仅略过无效的行动热区坐标。');changed=true;continue;
+    }
     if(collection==='phases' && ['body','body_ref','name','summary','exit','interlude'].includes(field)){
       if(field==='exit')row.exit={condition:{predicate:'always'}};
       else if(field==='interlude')row.interlude=null;

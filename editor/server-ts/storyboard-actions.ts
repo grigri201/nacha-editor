@@ -106,10 +106,10 @@ export function registerStoryboardTools(server:ToolRegistry,bridge:EditorBridge)
   // The wire codec preserves decimal tokens in documents. Canvas coordinates use native numbers.
   const coordinate=z.preprocess(value=>value instanceof JsonFloat?value.value:value,z.number()).meta({type:'number'});
   server.registerTool('editor_edit_storyboard',{
-    description:'在已读视图新建幕(phase)、命名时间点(marker)、记录行动(action)、安排或清除地点(location)、收纳或放回(storage)、移动并吸附网格(move)、设置角色状态(status)。使用该时刻活动线路，首次编辑会生成画布节点。编辑后重新读取 view。',
-    annotations:write,inputSchema:{view:viewSchema,action:z.enum(['phase','marker','action','location','storage','move','status']),
-      entity:z.string().optional().describe('角色或地点实体 ID'),text:z.string().optional().describe('幕名、时间点名称或行动正文'),
-      location:z.string().nullable().optional(),hidden:z.boolean().optional(),x:coordinate.optional(),y:coordinate.optional(),
+    description:'在已读视图新建幕(phase)、命名时间点(marker)、记录行动(action)、安排或清除地点(location)、收纳或放回(storage)、移动并吸附网格(move)、设置角色状态(status)、设置或清除交互对象背景图热区(hotspot，0–100 百分比中心点；x/y 传 null 清除)。使用该时刻活动线路，首次编辑会生成画布节点。编辑后重新读取 view。',
+    annotations:write,inputSchema:{view:viewSchema,action:z.enum(['phase','marker','action','location','storage','move','status','hotspot']),
+      entity:z.string().optional().describe('角色、地点、可交互对象（物品/物件/容器）或行动 ID'),text:z.string().optional().describe('幕名、时间点名称、行动正文或热区名称（建议 2–6 字）'),
+      location:z.string().nullable().optional(),hidden:z.boolean().optional(),x:coordinate.nullable().optional(),y:coordinate.nullable().optional(),
       status:z.enum(['normal','abnormal','dead']).optional()},
   },async ({view,...args})=>{
     if('panel_id' in view)return toolResult(await panelCall(view.panel_id,'edit',{...args,view_id:view.view_id,module_id:view.module_id}));

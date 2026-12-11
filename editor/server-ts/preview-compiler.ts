@@ -49,9 +49,9 @@ export function compileModule(document:JsonObject,releaseRevision:unknown,valida
     }
   } catch(error) {
     if (!(error instanceof Invalid || error instanceof TypeError || error instanceof RangeError || error instanceof SyntaxError)) throw error;
-    if (!(priorities.length && error instanceof Invalid && error.path === '/endings')) conflict('INVALID_DRAFT',error instanceof Invalid ? error.path : '/',error.message); return {ready:false,conflicts};
+    if (!(priorities.length && error instanceof Invalid && error.path === '/endings')) conflict(error instanceof Invalid && error.code ? error.code : 'INVALID_DRAFT',error instanceof Invalid ? error.path : '/',error.message); return {ready:false,conflicts};
   }
-  const {refs,issues} = checked; for (const issue of issues) conflict('INCOMPLETE_DRAFT',issue.path,issue.message);
+  const {refs,issues} = checked; for (const issue of issues) conflict(issue.code ?? 'INCOMPLETE_DRAFT',issue.path,issue.message);
   if (issues.length || priorities.length) return {ready:false,conflicts};
   const mapping = new Map(['entities','texts','information','routes','actions','events','endings','investigators','checks','keywords','answers','phases','actor_schedules'].flatMap(c => rows(d,c).map(r => [text(r.id),text(get(r,'key','u_'+text(r.id).replaceAll('-','')))] as const)));
   const mapped = (id:unknown):string => {const value = mapping.get(text(id)); if (value === undefined) throw new TypeError('Missing compiled identity: '+String(id)); return value;};
@@ -129,7 +129,7 @@ export function compileModule(document:JsonObject,releaseRevision:unknown,valida
     return result;
   };
   for (const row of entities) for (const slot of rows(object(get(row,'properties',{})),'capabilities')) slot.node = list(plan({steps:[slot.node!]}).steps)[0]!;
-  for (const name of ['actions','events']) for (const row of rows(d,name)) {const entry:JsonObject = {key:mapped(row.id),plan:plan(object(row.plan)),...pick(row,name === 'actions' ? ['subject','visibility','conditions','context','recommended'] : ['trigger','repeat','order'],true)}; if (name === 'actions') entry.label = truth(row.name) ? row.name! : '未命名行动'; push(name,entry);}
+  for (const name of ['actions','events']) for (const row of rows(d,name)) {const entry:JsonObject = {key:mapped(row.id),plan:plan(object(row.plan)),...pick(row,name === 'actions' ? ['subject','visibility','conditions','context','recommended','hotspot'] : ['trigger','repeat','order'],true)}; if (name === 'actions') entry.label = truth(row.name) ? row.name! : '未命名行动'; push(name,entry);}
   const groups = new Map<string,{location:JsonObject[string];item:JsonObject[string];trigger:JsonObject[string];checks:JsonObject[]}>();
   for (const r of rows(d,'checks')) {const source = object(r.source); if (source.type === 'answer') continue; const key = digest([source.location!,source.item!,r.trigger!]); let group = groups.get(key); if (!group) {group = {location:source.location!,item:source.item!,trigger:r.trigger!,checks:[]}; groups.set(key,group);} group.checks.push(r);}
   for (const [hash,group] of groups) {const name = entities.find(e => e.key === group.item)!.name; push('actions',{key:'source_'+hash.slice(0,32),label:({observe:'观察',interact:'互动',acquire:'尝试获取'} as Record<string,string>)[text(group.trigger)]+' · '+text(name),subject:group.item,visibility:{predicate:'source_item',location:group.location,item:group.item},plan:{format_version:1,steps:group.checks.map(r => checkNode(r,'source_'+text(r.id).replaceAll('-','')))}});}

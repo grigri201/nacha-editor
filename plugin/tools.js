@@ -96,9 +96,9 @@ export function registerTools(ctx,channel,workspace) {
       const state=await call('read',args)
       return share_view?{...state,panel_id:id,view:{panel_id:id,module_id:state.module.id,view_id:state.view_id}}:state
     })
-  panelTool('storyboard_edit','编辑当前会话的幕、时间点、角色位置和状态。',{
-    view_id:string,action:{type:'string',enum:['phase','marker','action','location','storage','move','status']},
-    entity:string,text:string,location:{type:['string','null']},hidden:{type:'boolean'},x:{type:'number'},y:{type:'number'},status:{type:'string',enum:['normal','abnormal','dead']},
+  panelTool('storyboard_edit','编辑当前会话的幕、时间点、角色位置与状态，以及可交互对象在 16:9 场景背景图上的热区坐标（action="hotspot"，x/y 为 0–100 百分比或 null 清除）。',{
+    view_id:string,action:{type:'string',enum:['phase','marker','action','location','storage','move','status','hotspot']},
+    entity:string,text:string,location:{type:['string','null']},hidden:{type:'boolean'},x:{type:['number','null']},y:{type:['number','null']},status:{type:'string',enum:['normal','abnormal','dead']},
   },['view_id','action'],(args,call)=>call('edit',args))
   panelTool('storyboard_apply_image','将工作区图片应用到当前视图的配图目标。',{
     view_id:string,path:string,target:{type:'object',properties:{purpose,id:string,...position,track:string},required:['purpose','id'],additionalProperties:false},

@@ -4,11 +4,13 @@ import {nativeEditor} from './fixtures/native-editor.mjs'
 import {moduleCreationFixture} from './fixtures/module-creation.ts'
 import {pixel} from './fixtures/generated-image.ts'
 import {syntheticPdf} from './fixtures/pdf.ts'
-import {encode} from '../../packages/contracts/codec.ts'
+import {encode,JsonFloat} from '../../packages/contracts/codec.ts'
 
 test('native tools share saved drafts, isolate window handles and undo, and close subscriptions',async t=>{
   const {call,channel,fetchEditor,close,tools}=await nativeEditor(t)
-  assert.equal(tools.size,39)
+  assert.equal(tools.size,40)
+  assert.ok(tools.has('editor_set_action_hotspot'))
+  assert.ok(tools.get('storyboard_edit').parameters.properties.action.enum.includes('hotspot'))
   assert.equal((await call('editor_get_schema')).rule_id,'rule-coc7')
   const {module_id,revision,document}=await call('editor_create_module',moduleCreationFixture)
   const modified=await call('editor_apply_changes',{module_id,expected_revision:revision,
@@ -21,11 +23,22 @@ test('native tools share saved drafts, isolate window handles and undo, and clos
   const note=await call('editor_record_template',{collection:'notes',fields:{name:'待删笔记',body:'内容'}})
   const withNote=await call('editor_apply_changes',{module_id,expected_revision:restored.revision,
     operations:[{op:'put_record',collection:'notes',record:note}]})
-  await assert.rejects(call('editor_apply_changes',{module_id,expected_revision:withNote.revision,
+  const locationId=document.entities[0].id
+  const desk=await call('editor_record_template',{collection:'entities',fields:{kind:'object',name:'书桌抽屉',initial:{location:locationId}}})
+  const withDesk=await call('editor_apply_changes',{module_id,expected_revision:withNote.revision,
+    operations:[{op:'put_record',collection:'entities',record:desk}]})
+  const withHotspot=await call('editor_set_action_hotspot',{module_id,expected_revision:withDesk.revision,
+    object_id:desk.id,location_id:locationId,hotspot:{x:42.5,y:63},label:'书桌抽屉'})
+  assert.deepEqual(withHotspot.hotspot,{x:new JsonFloat(42.5),y:63})
+  assert.deepEqual(withHotspot.visibility,{predicate:'at',location:locationId})
+  const clearedHotspot=await call('editor_set_action_hotspot',{module_id,expected_revision:withHotspot.revision,
+    action_id:withHotspot.action_id,hotspot:null})
+  assert.equal(clearedHotspot.hotspot,null)
+  await assert.rejects(call('editor_apply_changes',{module_id,expected_revision:clearedHotspot.revision,
     operations:[{op:'delete_record',collection:'notes',id:note.id}]}),/手动确认/)
-  await assert.rejects(call('editor_replace_module',{module_id,expected_revision:withNote.revision,
+  await assert.rejects(call('editor_replace_module',{module_id,expected_revision:clearedHotspot.revision,
     document:encode(document)}),/手动确认/)
-  const afterRecordDelete=await call('editor_apply_changes',{module_id,expected_revision:withNote.revision,
+  const afterRecordDelete=await call('editor_apply_changes',{module_id,expected_revision:clearedHotspot.revision,
     user_confirmed:true,operations:[{op:'delete_record',collection:'notes',id:note.id}]})
   await assert.rejects(call('editor_delete_module',{module_id,expected_revision:afterRecordDelete.revision,
     confirm_title:document.title,user_confirmed:false}),/手动确认/)

@@ -36,6 +36,18 @@ test('help prompts follow the selected session, draft and focus without submitti
   assert.ok(buttons().some(b => b.textContent.includes('排练')))
   await show({...doc,storyboard_cues:[]})
   assert.ok(buttons().some(b => b.textContent.includes('先做什么')))
+  const place = doc.entities.find(e => e.kind === 'location')
+  const item = doc.entities.find(e => e.kind === 'item')
+  await show(doc, place.id)
+  assert.ok(buttons().every(b => !b.textContent.includes('热区')))
+  const withSceneImage = {
+    ...doc,
+    entities: doc.entities.map(e => e.id === place.id ? {...e, scene_image_asset:'scene-img-1'} : e.id === item.id ? {...e, initial:{...e.initial, location:place.id}} : e),
+  }
+  await show(withSceneImage, place.id)
+  assert.ok(buttons().some(b => b.textContent === `为「${place.name}」的背景图摆放交互热区坐标`))
+  await show(withSceneImage, item.id)
+  assert.ok(buttons().some(b => b.textContent === `把「${item.name}」标注在场景背景图的什么位置？`))
   await select('beta')
   assert.equal(get('textarea').value,'')
   await show(undefined)

@@ -2,12 +2,13 @@ import {belongsToPhase,isPhysicalObject,rows,type Row} from './authoring-queries
 import {managedImageFiles} from './markdown-images.js';
 import {informationPassages} from './truth.js';
 import {sceneLinkRules} from './scene-link-rules.js';
+import {readActionHotspot,type ActionHotspot} from './action-hotspots.js';
 
 export const objectLabels = {item:'物品',object:'物件',container:'容器',information:'信息'} as const;
 export type ObjectKind = keyof typeof objectLabels;
 export type ObjectLink = {location:string;placement?:string;initial?:true;discovery?:true;fromAction?:true;fromEffect?:true};
 type ActionStep = {label:string;check?:Record<string,any>};
-export type SceneOperation = {id:string;name:string;body:string;steps:ActionStep[];file?:string;location?:string};
+export type SceneOperation = {id:string;name:string;body:string;steps:ActionStep[];file?:string;location?:string;hotspot?:ActionHotspot};
 export type SceneObject = {
   id:string;name:string;kind:ObjectKind;body:string;imageAsset:string|null;file:string|null;links:ObjectLink[];operations:SceneOperation[];
 };
@@ -109,6 +110,8 @@ export function sceneObjects(doc:Record<string,unknown>,phase:string,rules=scene
     const op=operation(action.id,action.name||'未命名操作',action.plan?.steps??[]);
     const file=assets.get(action.image_asset)?.file_id;
     if (file) op.file=file;
+    const hotspot=readActionHotspot(action);
+    if (hotspot) op.hotspot=hotspot;
     owner.operations.push(op);
     owners.set(action.id,owner.id);
   }
@@ -150,7 +153,7 @@ export function visibleObjectSummaries(doc:Record<string,unknown>,phase:string,p
   if (!phase||!places.size) return [];
   return sceneObjects(doc,phase).flatMap(o=>{
     const locations=o.links.map(l=>l.location).filter(id=>places.has(id));
-    const operations=o.operations.filter(op=>!op.location||places.has(op.location)).map(({id,name})=>({id,name}));
+    const operations=o.operations.filter(op=>!op.location||places.has(op.location)).map(({id,name,hotspot})=>({id,name,...(hotspot?{hotspot}:{})}));
     return locations.length?[{id:o.id,name:o.name,kind:o.kind,image_asset:o.imageAsset,locations,operations}]:[];
   });
 }

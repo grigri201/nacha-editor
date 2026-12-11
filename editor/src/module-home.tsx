@@ -1,5 +1,5 @@
 import type {PropsWithChildren, ReactNode} from 'react';
-import {BookOpen, Clock, Cube, Plus, WarningCircle} from '@phosphor-icons/react';
+import {BookOpen, Clock, Cube, Plus, UploadSimple, WarningCircle} from '@phosphor-icons/react';
 import {Button} from './controls';
 import type {EditorTheme} from './editor-theme';
 import type {Document} from './model';
@@ -15,6 +15,7 @@ type HomeProps = PropsWithChildren<{
   busy:boolean;
   error:string;
   onCreate:()=>void;
+  onImport?:()=>void;
   onOpen:(id:string)=>void;
 }>;
 
@@ -68,7 +69,7 @@ function ModuleEntry({item, archive, busy, onOpen}:{
   </li>;
 }
 
-export function ModuleHome({theme, editorChrome, modules, loaded, available, busy, error, onOpen, onCreate, children}:HomeProps) {
+export function ModuleHome({theme, editorChrome, modules, loaded, available, busy, error, onOpen, onCreate, onImport, children}:HomeProps) {
   const archive = theme === 'coc';
   const EmptyIcon = archive ? BookOpen : Cube;
   return <div className={'module-home '+(archive ? 'home-archive' : 'home-workspace')}>
@@ -78,6 +79,7 @@ export function ModuleHome({theme, editorChrome, modules, loaded, available, bus
         {archive && modules.length > 0 && <div className="archive-catalog-head">
           <h1>模组目录</h1><span>最近更新优先</span>
         </div>}
+        {onImport && <Button icon={UploadSimple} disabled={!available || busy} onClick={onImport}>导入模组</Button>}
         <Button icon={Plus} variant="primary" disabled={!available || busy} onClick={onCreate}>创建模组</Button>
       </div>
       {error && <p className="home-error error" role="alert"><WarningCircle size={18} aria-hidden/>{error}</p>}

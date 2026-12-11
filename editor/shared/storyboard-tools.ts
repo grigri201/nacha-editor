@@ -3,6 +3,7 @@ import {record, type Document} from '../src/model.js';
 import {storyboardRoute} from './storyboard-route.js';
 import {isCondition} from './storyboard-status.js';
 import {visibleObjectSummaries} from './scene-objects.js';
+import {applyActionHotspot,locationHotspotActions} from './action-hotspots.js';
 
 export interface BoardView {phase: string; minute: number; selected: string; id: string}
 type Args = Record<string, unknown>;
@@ -20,10 +21,14 @@ export function readBoard(d: Document, view: BoardView) {
   const nodes = boardNodes(d, view.phase);
   const ids = new Set(nodes.map(n => n.node.id));
   const places = new Set(nodes.filter(n=>n.entity.kind==='location'&&!n.node.hidden).map(n=>n.entity.id));
+  const hotspots = [...places].flatMap(location => locationHotspotActions(d,view.phase,location)
+    .filter(a=>a.hotspot!==null)
+    .map(({id,label,subject,hotspot})=>({id,label,...(subject?{subject}:{}),location,hotspot:hotspot!})));
   return {view_id:view.id, module:{id:d.id, title:d.title}, phases:d.phases.map(({id,name}) => ({id,name})),
     phase:view.phase, minute:view.minute, track:storyboardRoute(points).trackAt(view.minute), selected:view.selected,
     nodes:nodes.map(({node,entity}) => ({entity:entity.id, kind:entity.kind, name:entity.name, node:node.id, position:node.position, hidden:node.hidden})),
     objects:visibleObjectSummaries(d,view.phase,places),
+    ...(hotspots.length?{hotspots}:{}),
     encounters:(d.encounters??[]).filter(e=>e.phase===view.phase),markers:points, cues:d.storyboard_cues.filter(c => ids.has(c.node))};
 }
 export function editBoard(d: Document, view: BoardView, args: Args) {
@@ -66,6 +71,27 @@ export function editBoard(d: Document, view: BoardView, args: Args) {
       if (!isCondition(args.status)) throw Error('请选择角色状态');
       setActorCondition(d,phase,entity,minute,args.status,track);
       break;
+    case 'hotspot': {
+      const clear = args.x === null && args.y === null;
+      if (!clear && (typeof args.x !== 'number' || !Number.isFinite(args.x) || typeof args.y !== 'number' || !Number.isFinite(args.y))) {
+        throw Error('热区坐标 x、y 须为 0–100 的有限数字，或同时传 null 清除热区');
+      }
+      if (args.location !== undefined && args.location !== null && typeof args.location !== 'string') {
+        throw Error('请指定有效的地点实体 ID');
+      }
+      if (args.text !== undefined && typeof args.text !== 'string') {
+        throw Error('热区名称须为文本');
+      }
+      const isAction = d.actions.some(a=>a.id===entity);
+      return applyActionHotspot(d,{
+        actionId:isAction ? entity : undefined,
+        objectId:isAction ? undefined : entity,
+        locationId:typeof args.location==='string' && args.location ? args.location : undefined,
+        hotspot:clear ? null : {x:args.x as number,y:args.y as number},
+        label:typeof args.text==='string' && args.text.trim() ? args.text.trim() : undefined,
+        createAction:fields=>record('actions',fields),
+      });
+    }
     default: throw Error('未知故事板操作');
   }
   return {entity};

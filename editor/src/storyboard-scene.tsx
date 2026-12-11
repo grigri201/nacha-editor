@@ -1,19 +1,41 @@
 import {editorResource} from './api';
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {User} from '@phosphor-icons/react';
 import {storyboardScene} from '../shared/storyboard-scene';
 import {conditionLabels} from '../shared/storyboard-status';
+import {type SceneObject} from '../shared/scene-objects';
+import {clearActionHotspot,locationHotspotActions,setActionHotspot,type ActionHotspot} from '../shared/action-hotspots';
 import {useEditor} from './context';
 import {Button,Field,Markdown,Textarea} from './controls';
 import {PortraitField} from './portrait-field';
 import {record,type Row} from './model';
 import {boardFor,ensureNode,timelineText} from './storyboard-model';
+import {SceneHotspotMap,SceneHotspotModal} from './scene-hotspot-map';
 
-export function SceneInspector({phase,location,minute,trackAt,onSeek}:{
-  phase:string;location:Row;minute:number;trackAt:(at:number)=>string;onSeek:(at:number)=>void
+export function SceneInspector({phase,location,minute,trackAt,onSeek,objects=[],onInspectObject}:{
+  phase:string;location:Row;minute:number;trackAt:(at:number)=>string;onSeek:(at:number)=>void;
+  objects?:SceneObject[];onInspectObject?:(id:string)=>void;
 }) {
   const {d,change,patch,remove,truthSupported}=useEditor();
+  const [expanded,setExpanded]=useState(false);
+  const [imageChangedNotice,setImageChangedNotice]=useState(false);
+  const prevAssetRef=useRef<{locationId:string;asset:string|null}>({locationId:location.id,asset:location.scene_image_asset??null});
   const scene=useMemo(()=>storyboardScene(d,phase,minute,location.id),[d,phase,minute,location.id]);
+  const linkedObjectIds=useMemo(()=>new Set(objects.filter(o=>o.links.some(l=>l.location===location.id)).map(o=>o.id)),[objects,location.id]);
+  const hotspotActions=useMemo(()=>locationHotspotActions(d,phase,location.id,linkedObjectIds),[d,phase,location.id,linkedObjectIds]);
+  const currentAsset=(location.scene_image_asset??null) as string|null;
+  useEffect(()=>{
+    const prev=prevAssetRef.current;
+    if(prev.locationId!==location.id){
+      prevAssetRef.current={locationId:location.id,asset:currentAsset};
+      setImageChangedNotice(false);
+      return;
+    }
+    if(prev.asset && currentAsset && prev.asset!==currentAsset && hotspotActions.some(a=>a.hotspot!==null)){
+      setImageChangedNotice(true);
+    }
+    prevAssetRef.current={locationId:location.id,asset:currentAsset};
+  },[location.id,currentAsset,hotspotActions]);
   if(!scene)return null;
   const board=boardFor(d,phase);
   const node=d.storyboard_nodes.find(n=>n.storyboard===board?.id && n.entity===location.id);
@@ -23,6 +45,10 @@ export function SceneInspector({phase,location,minute,trackAt,onSeek}:{
   const file=(id:string|null)=>d.assets.find(a=>a.id===id)?.file_id;
   const assetUrl=(id:string)=>editorResource('/api/modules/'+d.id+'/files/'+id);
   const image=file(scene.image_asset);
+  const imageSrc=image?assetUrl(image):undefined;
+  const setHotspot=(actionId:string,point:ActionHotspot)=>change(n=>{setActionHotspot(n,actionId,point,location.id);});
+  const clearHotspot=(actionId:string)=>change(n=>{clearActionHotspot(n,actionId);});
+  const inspect=(id:string)=>onInspectObject?.(id);
   function save(text:string,isTruth:boolean) {
     change(n=>{
       const owner=ensureNode(n,phase,location.id),track=trackAt(minute);
@@ -34,7 +60,28 @@ export function SceneInspector({phase,location,minute,trackAt,onSeek}:{
   }
   return <section className="sb-scene-preview" aria-label="场景预览">
     <small>{timelineText(minute,board?.origin,true)}</small>
-    {image&&<img className="sb-scene-image" src={assetUrl(image)} alt={scene.name+'场景配图'}/>}
+    {imageSrc&&<SceneHotspotMap
+      locationName={scene.name}
+      imageSrc={imageSrc}
+      actions={hotspotActions}
+      imageChangedNotice={imageChangedNotice}
+      onDismissImageNotice={()=>setImageChangedNotice(false)}
+      onInspectObject={inspect}
+      onSetHotspot={setHotspot}
+      onClearHotspot={clearHotspot}
+      onExpand={()=>setExpanded(true)}
+    />}
+    {imageSrc&&expanded&&<SceneHotspotModal
+      locationName={scene.name}
+      imageSrc={imageSrc}
+      actions={hotspotActions}
+      imageChangedNotice={imageChangedNotice}
+      onDismissImageNotice={()=>setImageChangedNotice(false)}
+      onInspectObject={inspect}
+      onSetHotspot={setHotspot}
+      onClearHotspot={clearHotspot}
+      close={()=>setExpanded(false)}
+    />}
     {scene.truth&&<section className="sb-scene-truth" aria-label="场景真相"><strong>真相 · 实际发生</strong><Markdown text={scene.truth}/></section>}
     {scene.truth&&<h3>调查员可能获知</h3>}
     {scene.truth&&!scene.description?<p className="muted">暂无可获知的场景描述</p>:<Markdown text={scene.description}/>}

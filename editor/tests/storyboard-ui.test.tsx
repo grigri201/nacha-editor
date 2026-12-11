@@ -23,7 +23,7 @@ async function workspace(run:(s:ReturnType<typeof state>)=>Promise<void>,support
   }
   if(path==='/solo-trpg-storyboard/api/catalog')return Response.json(catalog);
   if(path==='/solo-trpg-storyboard/api/modules')return Response.json(s.deleted?[]:[{id:s.doc.id,title:s.doc.title,updated:0}]);
-  if(path===`/solo-trpg-storyboard/api/modules/${s.doc.id}`){if(init?.method==='DELETE'){if(s.fail)return Response.json({message:'合成删除失败'},{status:503});s.deleted=true;return Response.json({deleted:true,id:s.doc.id,title:s.doc.title});}if(init?.method==='PUT'){s.attempts++;if(s.fail)return Response.json({message:'合成保存失败'},{status:503});if(new Headers(init.headers).get('If-Match')!==`"${s.rev}"`)return Response.json({message:'其他客户端修改'},{status:409});s.doc=parseDraft(String(init.body)) as typeof s.doc;s.rev++;s.writes++;return Response.json({revision:String(s.rev),issues:[]});}return new Response(stringifyDraft({document:s.doc,revision:String(s.rev),issues:[],files:[],capabilities:supported?['storyboard','storyboard_encounters','storyboard_truth']:[]}));}
+  if(path===`/solo-trpg-storyboard/api/modules/${s.doc.id}`){if(init?.method==='DELETE'){if(s.fail)return Response.json({message:'合成删除失败'},{status:503});s.deleted=true;return Response.json({deleted:true,id:s.doc.id,title:s.doc.title});}if(init?.method==='PUT'){s.attempts++;if(s.fail)return Response.json({message:'合成保存失败'},{status:503});if(new Headers(init.headers).get('If-Match')!==`"${s.rev}"`)return Response.json({message:'其他客户端修改'},{status:409});s.doc=parseDraft(String(init.body)) as typeof s.doc;s.rev++;s.writes++;return Response.json({revision:String(s.rev),issues:[]});}return new Response(stringifyDraft({document:s.doc,revision:String(s.rev),issues:[],files:s.doc.assets.map(a=>({id:a.file_id,mime:a.mime})),capabilities:supported?['storyboard','storyboard_encounters','storyboard_truth']:[]}));}
   if(path.includes('/search'))return Response.json(s.doc.storyboard_cues.filter(c=>c.kind==='action').map(c=>({collection:'storyboard_cues',id:c.id,title:c.text,path:'/text'})));
   throw Error(path);
  };
@@ -1376,4 +1376,123 @@ test('故事板右上角设置菜单提供 danger 配色的删除模组入口，
  assert.equal(mount.querySelector('#editor-commands .editor-commands-danger'),null);
  assert.match(q('.toast').textContent??'',new RegExp('已删除模组.*'+s.doc.title));
  assert.match(q('.home-state').textContent??'',/暂无模组/);
+}));
+
+test('地点 16:9 背景图按 actions[].hotspot 百分比渲染热区，支持点选摆放自动限定地点、拖动调整、自检提醒、换图提示与详情编辑',async()=>workspace(async s=>{
+ const loc=s.doc.entities[0];
+ const readAction=s.doc.actions.find(a=>a.name==='合成读数')!;
+ const resetAction=s.doc.actions.find(a=>a.name==='合成复位')!;
+ const moveAction=s.doc.actions.find(a=>a.name==='前往别处')!;
+ const mockFrame=(frame:HTMLElement,rect={left:100,top:200,width:400,height:225})=>{
+  frame.getBoundingClientRect=()=>({x:rect.left,y:rect.top,left:rect.left,top:rect.top,right:rect.left+rect.width,bottom:rect.top+rect.height,width:rect.width,height:rect.height,toJSON(){return {};}});
+ };
+
+ await click(aria('地点：合成地点 A'));
+ const frame=q('.sb-scene-stage-frame') as HTMLElement;
+ mockFrame(frame);
+
+ // Existing hotspot renders at exact percentage (71%, 46%), movement action is excluded from picker
+ const readPin=()=>q(`[data-hotspot-action="${readAction.id}"]`) as HTMLElement;
+ assert.equal(readPin().style.left,'71%');
+ assert.equal(readPin().style.top,'46%');
+ assert.equal(readPin().querySelector('.sb-scene-pin-label')?.textContent,'合成读数');
+ const picker=aria('选择要标注到背景图的行动') as HTMLSelectElement;
+ assert.equal([...picker.options].some(o=>o.value===moveAction.id),false);
+
+ // Click-to-place resetAction: computes 0–100% coordinate and auto-scopes visibility to loc.id
+ await input(picker,resetAction.id);
+ assert.ok(frame.classList.contains('is-placing'));
+ assert.ok(mount.querySelector('.sb-scene-safe-area'));
+ // Click at (200, 290) in rect (left:100, top:200, width:400, height:225) -> x=25%, y=40%
+ await act(async()=>{
+  frame.dispatchEvent(new dom.window.MouseEvent('click',{clientX:200,clientY:290,button:0,detail:1,bubbles:true,cancelable:true}));
+ });
+ await tick();
+ assert.equal(s.writes,1);
+ const savedReset=s.doc.actions.find(a=>a.id===resetAction.id)!;
+ assert.deepEqual(savedReset.hotspot,{x:25,y:40});
+ assert.deepEqual(savedReset.visibility,{predicate:'at',location:loc.id});
+ const resetPin=()=>q(`[data-hotspot-action="${resetAction.id}"]`) as HTMLElement;
+ assert.equal(resetPin().style.left,'25%');
+ assert.equal(resetPin().style.top,'40%');
+
+ // Drag hotspot pin close to readPin (<10% overlap) and verify zero writes during move, suppressed click, and overlap warning
+ await pointer(resetPin(),'pointerdown',200,290);
+ await pointer(frame,'pointermove',364,299); // x=66%, y=44% (within 10% of 71%, 46%)
+ assert.equal(resetPin().style.left,'66%');
+ assert.equal(resetPin().style.top,'44%');
+ assert.equal(s.writes,1);
+ await pointer(frame,'pointerup',364,299);
+ await act(async()=>{
+  resetPin().dispatchEvent(new dom.window.MouseEvent('click',{clientX:364,clientY:299,button:0,detail:1,bubbles:true,cancelable:true}));
+ });
+ await tick();
+ assert.equal(s.writes,2);
+ assert.deepEqual(s.doc.actions.find(a=>a.id===resetAction.id)?.hotspot,{x:66,y:44});
+ assert.equal(mount.querySelector('[aria-label="交互对象详情"]'),null);
+ assert.match(aria('热区自检提示').textContent??'',/间距不足 10%/);
+
+ // Keyboard nudge (Shift+ArrowLeft -> -5%) and undo
+ await key(resetPin(),'ArrowLeft',{shiftKey:true});
+ await tick();
+ assert.deepEqual(s.doc.actions.find(a=>a.id===resetAction.id)?.hotspot,{x:61,y:44});
+ await key(q('.sb-canvas'),'z',{ctrlKey:true});
+ await tick();
+ assert.deepEqual(s.doc.actions.find(a=>a.id===resetAction.id)?.hotspot,{x:66,y:44});
+
+ // Replacing location scene_image_asset shows hotspot review notice
+ await click(q('.sb-scene-preview > details > summary'));
+ const scenePicker=aria('场景配图') as HTMLSelectElement;
+ const secondAsset=s.doc.assets.find(a=>a.name==='替换场景图')!;
+ await input(scenePicker,secondAsset.id);
+ await tick();
+ assert.match(q('.sb-hotspot-notice').textContent??'',/背景图已更换，请核对并更新本场景下 2 个热区坐标/);
+ await click(button('已知晓'));
+ assert.equal(mount.querySelector('.sb-hotspot-notice'),null);
+
+ // Expanded modal supports manual X/Y editing (including safe-margin warning) and clearing
+ await click(button('放大定位'));
+ const dialog=q('dialog[open]');
+ assert.equal(dialog.querySelectorAll('[data-hotspot-action]').length,2);
+ await input(aria(resetAction.name+' X 坐标'),'4');
+ await input(aria(resetAction.name+' Y 坐标'),'40');
+ const resetRow=[...dialog.querySelectorAll('.sb-scene-coord-row')].find(el=>el.textContent?.includes(resetAction.name))!;
+ await click(resetRow.querySelector('button[type="submit"]')!);
+ await tick();
+ assert.deepEqual(s.doc.actions.find(a=>a.id===resetAction.id)?.hotspot,{x:4,y:40});
+ assert.match(dialog.querySelector('[aria-label="热区自检提示"]')?.textContent??'',/安全边距/);
+ await click(aria('清除热区 '+resetAction.name));
+ await tick();
+ assert.equal(s.doc.actions.find(a=>a.id===resetAction.id)?.hotspot,undefined);
+ await click(aria('关闭对话框'));
+
+ // Clicking hotspot pin opens subject ObjectInspector where ActionHotspotForm edits & clears hotspot
+ await click(readPin());
+ assert.ok(aria('交互对象详情'));
+ assert.match(aria('对象操作').textContent??'',/合成读数 · 热区 \(71%, 46%\)/);
+ const readSummary=[...mount.querySelectorAll('.sb-object-operations li summary')].find(el=>el.textContent?.includes('合成读数'))!;
+ await click(readSummary);
+ await input(aria('合成读数 热区 X'),'52.5');
+ await input(aria('合成读数 热区 Y'),'38.5');
+ await click(button('保存热区'));
+ await tick();
+ assert.deepEqual(s.doc.actions.find(a=>a.id===readAction.id)?.hotspot,{x:52.5,y:38.5});
+ await click(aria('清除热区 合成读数'));
+ await tick();
+ assert.equal(s.doc.actions.find(a=>a.id===readAction.id)?.hotspot,undefined);
+},true,'storyboard',()=>{
+ const d=storyboardObjectsFixture();
+ const loc=d.entities[0],other=d.entities[4];
+ const secondImg={id:crypto.randomUUID(),file_id:'scene-image-2',name:'替换场景图',note:'',mime:'image/png',size:12,status:'ready'};
+ d.assets.push(secondImg);
+ loc.scene_image_asset=d.assets[0].id;
+ const readAction=d.actions.find(a=>a.name==='合成读数')!;
+ readAction.visibility={predicate:'at',location:loc.id};
+ readAction.hotspot={x:71,y:46};
+ d.actions.push({
+  id:crypto.randomUUID(),key:'r_move_test',name:'前往别处',subject:loc.id,
+  phase_scope:{mode:'all'},visibility:{predicate:'at',location:loc.id},conditions:{predicate:'always'},
+  plan:{format_version:1,steps:[{key:'move',label:'',branches:{automatic:{text:'离开',effects:[{op:'move',args:{destination:other.id}}]}}}]},
+ });
+ return d;
 }));

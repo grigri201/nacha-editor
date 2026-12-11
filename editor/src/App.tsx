@@ -18,6 +18,7 @@ import {Button,Field,Input,Modal,Textarea} from './controls';
 import {Storyboard,type StoryboardSession} from './storyboard';
 import {ImagePreview} from './image-preview';
 import {ModuleExport} from './module-export';
+import {ModuleImport} from './module-import';
 import {TruthPanel} from './truth-panel';
 import {preserveTruthFields} from '../shared/truth';
 import {EditorChrome} from './editor-chrome';
@@ -32,7 +33,7 @@ export default function App(){
  const [truthOpen,setTruthOpen]=useState(false),[truthSupported,setTruthSupported]=useState(false);
  const {theme,chooseTheme}=useEditorTheme();
  const {pet,choosePet}=useEditorPet();
- const [modules,setModules]=useState<ModuleListItem[]>([]);const [catalog,setCatalog]=useState<Catalog>();const [d,setDoc]=useState<Document>();const ref=useRef<Document|undefined>(undefined);const [ui,setUI]=useState<UI>(initialUI);const [issues,setIssues]=useState<Issue[]>([]);const [files,setFiles]=useState<any[]>([]);const [save,setSave]=useState<SaveState>('saved');const [error,setError]=useState('');const [loaded,setLoaded]=useState(false);const [creating,setCreating]=useState(false);const [title,setTitle]=useState('');const [summary,setSummary]=useState('');const [location,setLocation]=useState('');const [step,setStep]=useState(1);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [deleting,setDeleting]=useState<{collection:Collection;id:string}>();const [deletingModule,setDeletingModule]=useState(false);const [deleteModuleInput,setDeleteModuleInput]=useState('');const [deleteModuleError,setDeleteModuleError]=useState('');const [deletingModuleBusy,setDeletingModuleBusy]=useState(false);const deletingModuleId=useRef<string|null>(null);const [buffersVersion,setBuffersVersion]=useState(0);
+ const [modules,setModules]=useState<ModuleListItem[]>([]);const [catalog,setCatalog]=useState<Catalog>();const [d,setDoc]=useState<Document>();const ref=useRef<Document|undefined>(undefined);const [ui,setUI]=useState<UI>(initialUI);const [issues,setIssues]=useState<Issue[]>([]);const [files,setFiles]=useState<any[]>([]);const [save,setSave]=useState<SaveState>('saved');const [error,setError]=useState('');const [loaded,setLoaded]=useState(false);const [creating,setCreating]=useState(false);const [importing,setImporting]=useState(false);const [title,setTitle]=useState('');const [summary,setSummary]=useState('');const [location,setLocation]=useState('');const [step,setStep]=useState(1);const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');const [deleting,setDeleting]=useState<{collection:Collection;id:string}>();const [deletingModule,setDeletingModule]=useState(false);const [deleteModuleInput,setDeleteModuleInput]=useState('');const [deleteModuleError,setDeleteModuleError]=useState('');const [deletingModuleBusy,setDeletingModuleBusy]=useState(false);const deletingModuleId=useRef<string|null>(null);const [buffersVersion,setBuffersVersion]=useState(0);
  const [encountersSupported,setEncountersSupported]=useState(false);
  const [storyboardSupported,setStoryboardSupported]=useState(false);
  const [waitingForInput,setWaitingForInput]=useState<string|null>(null);
@@ -151,7 +152,7 @@ export default function App(){
     }
    }
    showUI(next);
-   setDeleting(undefined);setDeletingModule(false);setDeleteModuleInput('');setDeleteModuleError('');setCreating(false);
+   setDeleting(undefined);setDeletingModule(false);setDeleteModuleInput('');setDeleteModuleError('');setCreating(false);setImporting(false);
    browserHistory.commit(ref.current?editorURL(ref.current,next):'/',mode==='push'?'push':'replace',next);
    return true;
   }catch(error){
@@ -217,7 +218,7 @@ export default function App(){
    const {id,args}=event.data.call;
    let opened=false;
    if(typeof args?.module_id==='string'&&catalog&&!ref.current&&!busy){
-    if(!creating)opened=await navigate(args.module_id,initialUI,'push')===true;
+    if(!creating&&!importing)opened=await navigate(args.module_id,initialUI,'push')===true;
     // Keep the new card accessible if a form is open or the detail request failed.
     if(!opened&&!ref.current)try{await loadList();}catch(error){setError(String(error));}
    }
@@ -286,10 +287,10 @@ export default function App(){
    return await currentQueue.retry();
   }catch(error){setError(String(error));setSave('failed');return false;}
  };
- const epoch=useMemo(()=>crypto.randomUUID(),[d,ui,busy,creating,deletingModule,bufferCount,buffersVersion,save,error]);
+ const epoch=useMemo(()=>crypto.randomUUID(),[d,ui,busy,creating,importing,deletingModule,bufferCount,buffersVersion,save,error]);
  useDshWindow({epoch,board:boardControls,
   status:()=>({module_id:ref.current?.id??null,revision:ref.current?revision.current:null,busy:busy||!catalog,
-   editing_form:creating||Boolean(deleting||deletingModule||exporting||truthOpen||previewImages||boardControls.current?.editing),
+   editing_form:creating||importing||Boolean(deleting||deletingModule||exporting||truthOpen||previewImages||boardControls.current?.editing),
    save_state:ref.current?save:null,dirty:queue.current?.dirty??false,pending_buffers:buffers.current.size,
    error:error||null,conflict:Boolean(ref.current&&conflict.current),
    can_undo:Boolean(ref.current&&history.current.past.length),can_redo:Boolean(ref.current&&history.current.future.length)}),
@@ -346,10 +347,16 @@ export default function App(){
    onUndo:history.current.past.length ? ()=>undo() : undefined, onRedo:history.current.future.length ? ()=>undo(true) : undefined,
   } : undefined}/>;
  const createModal=creating&&<Modal title="创建模组" close={()=>setCreating(false)}><ol className="creation-steps" aria-label="创建进度">{['模组','首个地点'].map((label,i)=><li key={label} aria-current={step===i+1?'step':undefined} className={step>=i+1?'active':''}><span>{i+1}</span>{label}</li>)}</ol>{step===1?<><Field label="模组名称"><Input key="module-name" autoFocus value={title} onChange={setTitle}/></Field><Field label="简介（可选）"><Textarea value={summary} onChange={setSummary}/></Field><Button variant="primary" disabled={!title.trim()} onClick={()=>setStep(2)}>下一步</Button></>:<><Field label="首个地点名称"><Input key="first-location" autoFocus value={location} onChange={setLocation}/></Field><div className="row"><Button onClick={()=>setStep(1)}>上一步</Button><Button variant="primary" disabled={!location.trim()||busy} onClick={()=>void create()}>{busy?'正在创建…':'创建'}</Button></div></>}{error&&<p className="error" role="alert">{error}</p>}</Modal>;
+ const importModal=importing&&<ModuleImport modules={modules} close={()=>setImporting(false)} onImported={async result=>{
+  setImporting(false);
+  await loadList();
+  await openModule(result.id);
+  notify(result.issues.length?`已导入新模组「${result.title}」（含 ${result.issues.length} 项待完善提示）`:`已导入新模组「${result.title}」`);
+ }}/>;
  const versionMismatchModal=versionCheck.open&&versionCheck.mismatch&&<VersionMismatchModal mismatch={versionCheck.mismatch} close={dismissVersionMismatch}/>;
  if(!d||!catalog)return <ModuleHome theme={theme} editorChrome={editorChrome} modules={modules}
   loaded={loaded} available={!!catalog} busy={busy} error={error}
-  onOpen={openModule} onCreate={()=>setCreating(true)}>{createModal}{versionMismatchModal}{notice&&<div role="status" className="toast">{notice}</div>}</ModuleHome>;
+  onOpen={openModule} onCreate={()=>setCreating(true)} onImport={()=>setImporting(true)}>{createModal}{importModal}{versionMismatchModal}{notice&&<div role="status" className="toast">{notice}</div>}</ModuleHome>;
  const deps=deleting?references(d,deleting.id):[];
  const ctx={storyboardSupported,encountersSupported,truthSupported,storyboardSessions:storyboardSessions.current,flushSave:()=>queue.current.flush(),d,catalog,ui,issues,files,change,patch,go,remove,guard,setBuffer,notify,refreshFiles};
  return <Context.Provider value={ctx}><div inert={busy} className="app app--compact app--storyboard"

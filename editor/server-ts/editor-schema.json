@@ -348,13 +348,13 @@
     },
     "read_tool": "editor_read_storyboard",
     "view_tool": "editor_read_storyboard_view 按 module_id 和幕、分钟读取作者画布，或按已分享的 panel_id 跟随 DSH 实时窗口。指定 purpose 可查询配图目标。",
-    "edit_tool": "editor_edit_storyboard 使用原 view 新建幕、命名时间点、记录行动、安排地点、收纳、移动或设置状态。",
+    "edit_tool": "editor_edit_storyboard 使用原 view 新建幕、命名时间点、记录行动、安排地点、收纳、移动、设置状态，或设置/清除交互对象背景图热区(hotspot)。",
     "image_tool": "editor_apply_storyboard_image 使用原 view 和 target 设置实体图片或正文插图。支持 path 或已有图片 asset_id，以及 after、paragraph、alt。",
     "scope": "作者记录，不执行行程或修改游戏状态；节点坐标、收纳按幕保存",
     "identity": "phase、node、storyboard/entity 和 cue kind 不可重挂",
     "omission": "遗漏新集合保留旧值；显式 [] 清空仍检查引用；portrait_asset=null 清除",
     "scene": "kind=scene 使用地点节点、at_minute、text，可指定 track。同一地点同线路同分钟唯一。按选定路线取不晚于当前时刻的最近描述，默认使用分幕或地点描述。scene_image_asset 引用同模组图片。",
-    "objects": "每个物品、物件、容器或信息在画布上显示一张六边形卡。对实体的操作以 actions.subject 引用实体 ID，在该卡的 operations 中列出。敲门与开锁共用门，拨打不同联系人共用电话。初始地点、placements 的 entity 或 information 以及信息发现渠道建立地点连线。旧式 placements.action 的地点归入其操作对象。物品、物件和容器使用 item_image_asset，信息使用 image_asset。",
+    "objects": "每个物品、物件、容器或信息在画布上显示一张六边形卡。对实体的操作以 actions.subject 引用实体 ID，在该卡的 operations 中列出。敲门与开锁共用门，拨打不同联系人共用电话。初始地点、placements 的 entity 或 information 以及信息发现渠道建立地点连线。旧式 placements.action 的地点归入其操作对象。物品、物件和容器使用 item_image_asset，信息使用 image_asset。非移动类行动可通过顶层 hotspot: {x, y}（0–100 百分比）标注在 16:9 地点背景图的视觉中心，且 visibility 须限定在对应地点。",
     "action_timing": "故事板行动 duration_minutes 为至少 10 的整数，默认 10。对白 duration_minutes 为正整数，默认 2。同轮发言同时开始；每轮取最长一句。行动的 push_minutes 仅为孤注一掷追加耗时。模组 actions 的基础及追加耗时仍为非负整数，默认 0。",
     "scene_query": "editor_read_storyboard 指定 location_id 时返回该地此刻的场景、在场 NPC 和相关交互对象。"
   },
@@ -417,7 +417,8 @@
       "image_asset",
       "phase_scope",
       "duration_minutes",
-      "push_minutes"
+      "push_minutes",
+      "hotspot"
     ],
     "phases": [
       "body_ref",
@@ -641,6 +642,16 @@
       "x": 50,
       "y": 65
     }
+  },
+  "action_hotspot": {
+    "field": "actions[].hotspot",
+    "tool": "editor_set_action_hotspot",
+    "storyboard_action": "hotspot",
+    "shape": {
+      "x": 71,
+      "y": 46
+    },
+    "rules": "可选对象 {x, y} 或 null，仅允许 x、y 两个 0–100 有限数字（相对 16:9 背景图左上角百分比，建议整数或 1 位小数，锚点为视觉中心）。不得用于含 move / world.relocate 的移动类行动；visibility 须限定在唯一对应地点；建议安全边距 x∈[8,92]、y∈[14,86]，相邻热区间隔≥10%，名称 2–6 字。错误码 ACTION_HOTSPOT。编译/导出到模组包时完整保留为 actions[].hotspot。"
   },
   "annotation_types": [
     "note",
