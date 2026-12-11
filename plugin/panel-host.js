@@ -57,7 +57,16 @@ export async function forwardEditorApi(dispatch, path, req, res, serverVersion) 
       if (response.headers.has(key)) output[key]=response.headers.get(key)
     }
     if (serverVersion && !output['x-nacha-version']) output['x-nacha-version'] = serverVersion
+    const isEventStream = typeof output['content-type'] === 'string' && output['content-type'].toLowerCase().startsWith('text/event-stream')
+    if (isEventStream) {
+      req.setTimeout?.(0)
+      res.setTimeout?.(0)
+      res.socket?.setTimeout?.(0)
+      output['connection'] = 'keep-alive'
+      output['x-accel-buffering'] = 'no'
+    }
     res.writeHead(response.status,output)
+    if (isEventStream) res.flushHeaders?.()
     if (response.body) await pipeline(Readable.fromWeb(response.body),res,{signal:abort.signal})
     else res.end()
   } catch (error) {

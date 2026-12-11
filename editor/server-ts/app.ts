@@ -33,7 +33,7 @@ async function body(request:Request):Promise<JsonValue> {
   try {return decode(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts)));} catch {throw new Invalid('/','JSON 无法解析');}
 }
 function unquote(value:string):string {return value.replace(/(?:%[0-9a-fA-F]{2})+/g,segment => new TextDecoder().decode(Uint8Array.from(segment.match(/%../g)!,x => Number.parseInt(x.slice(1),16))));}
-export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:number;shutdown?:AbortSignal;fonts?:PdfFontCache;previewRuntime?:PreviewRuntimeCache;version?:string} = {}) {
+export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:number;shutdown?:AbortSignal;fonts?:PdfFontCache;previewRuntime?:PreviewRuntimeCache;version?:string;sseHeartbeatMs?:number} = {}) {
   const app = new Hono();
   const serverVersion = options.version ?? compiledServerVersion();
   const withVersion = (response:Response) => {if (serverVersion) response.headers.set(VERSION_HEADER,serverVersion); return response;};
@@ -75,7 +75,7 @@ export function createApp(store:Store,modulesRoot:string,options:{maxUpload?:num
     }));
   });
   app.get('/api/health',() => json({app:'module-editor',schema_version:1,rule_id:'rule-coc7',capabilities:CAPABILITIES,max_upload_bytes:files.maxUpload,...(serverVersion?{version:serverVersion}:{})}));
-  const moduleChanged=registerModuleChanges(app,store,options.shutdown);
+  const moduleChanged=registerModuleChanges(app,store,options.shutdown,options.sseHeartbeatMs);
   if(options.fonts){
     const fonts=options.fonts;
     app.get('/api/pdf-fonts',async()=>json(await fonts.status()));

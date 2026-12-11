@@ -74,7 +74,7 @@ window.__ModuleLoader__.load({
         --trpg-gutter:clamp(16px,2%,32px);--trpg-chat-bottom:16px;container-type:size;
         position:relative;height:100%;width:100%;min-height:0;overflow:hidden}
       .trpg-workspace[data-page="storyboard"]{--trpg-chat-bottom:calc(var(--trpg-footer-height,78px) + 16px)}
-      .trpg-board{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden}
+      .trpg-board{position:relative;display:flex;flex-direction:column;width:100%;height:100%;min-height:0;overflow:hidden}
       .trpg-board iframe{width:100%;flex:1;border:0;min-height:0;background:#222}
       .trpg-chat{
         position:absolute;z-index:1;right:var(--trpg-gutter);bottom:var(--trpg-chat-bottom);
@@ -160,6 +160,15 @@ window.__ModuleLoader__.load({
       .trpg-suggestions button:focus-visible{outline:2px solid currentColor;outline-offset:1px}
       .trpg-suggestions button:disabled{opacity:.5;cursor:default}
       .trpg-note{margin:auto;padding:16px}.trpg-note button{margin-inline-start:8px}
+      .trpg-note--overlay{
+        position:absolute;z-index:2;top:12px;left:50%;transform:translateX(-50%);
+        margin:0;padding:8px 14px;border-radius:10px;
+        border:1px solid var(--dsw-alias-border-l3,#89929c66);
+        background:color-mix(in srgb,var(--dsw-alias-bg-base,Canvas) 92%,transparent);
+        color:var(--dsw-alias-label-primary,CanvasText);
+        box-shadow:0 4px 18px #0004;backdrop-filter:blur(7px);
+        display:flex;align-items:center;gap:8px;max-width:calc(100% - 32px);
+      }
     `
     function Board({sessionId, onOwnerChange, onPageChange, onThemeChange, onPetChange, onFooterHeight, t}) {
       const frame = React.useRef(null)
@@ -175,6 +184,11 @@ window.__ModuleLoader__.load({
         const pending = new Set()
         let events
         let key
+        let hasConnected = false
+        let disconnectTimer
+        const clearDisconnectTimer = () => {
+          if (disconnectTimer) {clearTimeout(disconnectTimer); disconnectTimer = undefined}
+        }
         setError('')
         onOwnerChange(null)
         const reply = result => fetch(base + 'reply' + session, {
@@ -198,13 +212,17 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('message', receive)
         function occupied() {
+          clearDisconnectTimer()
           onOwnerChange(null)
           setError('occupied')
         }
         function connect() {
-          events = new EventSource(base + 'events' + session)
+          const clientId = window.crypto?.randomUUID?.() ?? (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2))
+          events = new EventSource(base + 'events' + session + '&client=' + encodeURIComponent(clientId))
           events.addEventListener('owner', event => {
             if (signal.aborted) return
+            clearDisconnectTimer()
+            hasConnected = true
             key = event.data
             setError('')
             setOpened(true)
@@ -214,8 +232,21 @@ window.__ModuleLoader__.load({
           events.onerror = () => {
             if (signal.aborted) return
             key = undefined
-            onOwnerChange(null)
             pending.clear()
+            // Allow transient automatic EventSource reconnects to recover without flashing the UI.
+            if (hasConnected && events.readyState === (EventSource.CONNECTING ?? 0)) {
+              if (!disconnectTimer) {
+                disconnectTimer = setTimeout(() => {
+                  disconnectTimer = undefined
+                  if (signal.aborted || key) return
+                  onOwnerChange(null)
+                  setError('disconnected')
+                }, 2500)
+              }
+              return
+            }
+            clearDisconnectTimer()
+            onOwnerChange(null)
             setError('disconnected')
           }
           events.onmessage = event => {
@@ -244,10 +275,11 @@ window.__ModuleLoader__.load({
         } else {
           connect()
         }
-        return () => {controller.abort(); events?.close(); window.removeEventListener('message', receive)}
+        return () => {clearDisconnectTimer(); controller.abort(); events?.close(); window.removeEventListener('message', receive)}
       }, [sessionId, attempt, onOwnerChange, onPageChange, onThemeChange, onPetChange, onFooterHeight])
+      const overlay = opened && error === 'disconnected'
       return h('section', {className:'trpg-board', 'aria-label':t('title')},
-        error ? h('div', {className:'trpg-note', role:'alert'}, t(error), h('button', {onClick:retry}, t('retry'))) : null,
+        error ? h('div', {className:overlay ? 'trpg-note trpg-note--overlay' : 'trpg-note', role:'alert'}, t(error), h('button', {onClick:retry}, t('retry'))) : null,
         opened && h('iframe', {ref:frame, hidden:error === 'occupied', src:base + 'panel.html', title:t('title')}))
     }
     const Chat = ({renderSlot}) => renderSlot('conversation.session', {view:'chat'})
