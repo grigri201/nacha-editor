@@ -8,7 +8,7 @@
   <p><em>「对岸藏在黑暗里。Nacha 却把灰色的蛛丝一路织了过去，恰好系在巫师门前的第一级石阶上。」</em></p>
 
   <p>
-    <a href="https://github.com/grigri201/nacha-editor/releases/tag/v0.2.1"><img src="https://img.shields.io/badge/release-v0.2.1-C9A25B?style=flat-square" alt="Release v0.2.1"></a>
+    <a href="https://github.com/grigri201/nacha-editor/releases/tag/v0.2.2"><img src="https://img.shields.io/badge/release-v0.2.2-C9A25B?style=flat-square" alt="Release v0.2.2"></a>
     <img src="https://img.shields.io/badge/DSH%20Desktop-%3E%3D0.2.2-2F5E4E?style=flat-square" alt="DSH Desktop >= 0.2.2">
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4B5563?style=flat-square" alt="MIT License"></a>
   </p>
@@ -34,7 +34,7 @@
 | **故事板与时间轴** | 在同一张画布编排地点、角色、线索与通道，追踪检定失败后的调查分支，按时间轴排练对白与行动 |
 | **AI 协作改稿** | 内置 DSH 浮动会话与「Nacha 帮助」上下文建议；也可开启本机 MCP 让其他 Agent 直接读写草稿 |
 | **手机扫码试玩** | 一键启动局域网试玩快照并生成二维码，未完稿草稿也能自动兼容调整，并附带可复制的 AI 修复提示 |
-| **多格式成稿导出** | 支持整本 PDF、分幕 PDF 与带插图的 Markdown（ZIP）；主包仅约 **5.9 MB**，PDF 字体与试玩组件按需下载 |
+| **多格式导出与备份导入** | 支持整本 PDF、分幕 PDF、带插图的 Markdown（ZIP）以及可完整恢复的模组备份包（ZIP）导入导出；主包仅约 **5.9 MB**，PDF 字体与试玩组件按需下载 |
 
 ---
 
@@ -59,16 +59,16 @@
 
 ### 方式三：终端一键安装 Release 包（`.tgz`）
 
-从 [Nacha Releases](https://github.com/grigri201/nacha-editor/releases) 选择最新 **`v*` 版本**（不要选 `preview-*` 试玩组件 Release），或直接复制下方命令下载并安装 [`nacha-v0.2.1.tgz`](https://github.com/grigri201/nacha-editor/releases/download/v0.2.1/nacha-v0.2.1.tgz)：
+从 [Nacha Releases](https://github.com/grigri201/nacha-editor/releases) 选择最新 **`v*` 版本**（不要选 `preview-*` 试玩组件 Release），或直接复制下方命令下载并安装 [`nacha-v0.2.2.tgz`](https://github.com/grigri201/nacha-editor/releases/download/v0.2.2/nacha-v0.2.2.tgz)：
 
 ```sh
 mkdir -p "$HOME/.dsh/nacha/packages"
-curl -fL "https://github.com/grigri201/nacha-editor/releases/download/v0.2.1/nacha-v0.2.1.tgz" \
-  -o "$HOME/.dsh/nacha/packages/nacha-v0.2.1.tgz"
+curl -fL "https://github.com/grigri201/nacha-editor/releases/download/v0.2.2/nacha-v0.2.2.tgz" \
+  -o "$HOME/.dsh/nacha/packages/nacha-v0.2.2.tgz"
 
 # macOS（若 dsh 已在 PATH 中，可直接运行 `dsh plugin --profile desktop add ...`）
 "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" \
-  plugin --profile desktop add "$HOME/.dsh/nacha/packages/nacha-v0.2.1.tgz"
+  plugin --profile desktop add "$HOME/.dsh/nacha/packages/nacha-v0.2.2.tgz"
 ```
 
 > [!IMPORTANT]
@@ -77,7 +77,7 @@ curl -fL "https://github.com/grigri201/nacha-editor/releases/download/v0.2.1/nac
 
 ### 确认安装成功
 
-- **终端自检（Agent 可直接核对）**：查看 `~/.dsh/profiles/desktop/package.json`，确认 `dependencies.nacha` 指向新版 `nacha-v0.2.1.tgz` 绝对路径，且 `dsh.profile.bundles` 包含 `"nacha"`。
+- **终端自检（Agent 可直接核对）**：查看 `~/.dsh/profiles/desktop/package.json`，确认 `dependencies.nacha` 指向新版 `nacha-v0.2.2.tgz` 绝对路径，且 `dsh.profile.bundles` 包含 `"nacha"`。
 - **桌面确认**：重启 DSH Desktop 后，点击左侧边栏 **模组编辑器**（英文为 **Module Editor**），看到模组目录和「创建模组」入口即安装成功。
 
 <details>
@@ -128,8 +128,9 @@ npm run install:dsh
 > - 未完稿草稿也会按启动校验自动生成可玩快照，面板中可展开查看兼容调整原因与可复制的 AI 修复建议。
 > - 关闭导出窗口不影响当前试玩；再次打开「模组预览」可取回二维码或关闭服务。关闭服务会清除快照与试玩存档，以同一地址和端口重启会应用最新草稿。
 
-### 3. 导出 PDF / Markdown
+### 3. 导出 PDF / Markdown 与模组备份导入
 
+- **模组备份包（ZIP）**：打包完整模组草稿与全部图片、PDF 资料，可在模组首页点击 **导入模组** 直接导入恢复为全新模组（不覆盖已有草稿）。
 - **Markdown（ZIP）**：包含插图，点击导出即可直接使用。
 - **PDF（整本 / 分幕）**：首次选择 PDF 时点击 **下载字体**，Nacha 会从 unpkg 下载约 **56.6 MB** 的中文字体并校验缓存到本地（下载中断后重试可自动补齐），之后故事板与聊天均可离线导出。
 
