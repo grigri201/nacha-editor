@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {Archive,Cube,FileText,LinkSimple,Package,X} from '@phosphor-icons/react';
 import {objectLabels,unassignedSceneActions,type ObjectKind,type SceneObject} from '../shared/scene-objects';
+import {clearActionHotspot,HOTSPOT_MAX,HOTSPOT_MIN,isMovementAction,roundHotspotCoordinate,setActionHotspot,singleVisibilityLocation,type ActionHotspot} from '../shared/action-hotspots';
 import {editorResource} from './api';
 import {useEditor} from './context';
 import {Button,Field,IconButton,Input,Markdown,Select,Textarea} from './controls';
@@ -89,12 +90,59 @@ export function LocationObjects({phase,location,objects,onInspect}:{phase:string
   </section>;
 }
 
+function ActionHotspotForm({
+  actionName,
+  hotspot,
+  movement,
+  locationOptions,
+  currentLocation,
+  onSave,
+  onClear,
+}:{
+  actionName:string;
+  hotspot?:ActionHotspot;
+  movement:boolean;
+  locationOptions:[string,string][];
+  currentLocation:string|null;
+  onSave:(point:ActionHotspot,locationId?:string)=>void;
+  onClear:()=>void;
+}){
+  const [x,setX]=useState(hotspot?String(hotspot.x):'');
+  const [y,setY]=useState(hotspot?String(hotspot.y):'');
+  const [loc,setLoc]=useState(currentLocation??locationOptions[0]?.[0]??'');
+  const parsedX=x.trim()===''?NaN:Number(x),parsedY=y.trim()===''?NaN:Number(y);
+  const targetLoc=loc||currentLocation||'';
+  const valid=!movement && Boolean(targetLoc) && Number.isFinite(parsedX) && Number.isFinite(parsedY)
+    && parsedX>=HOTSPOT_MIN && parsedX<=HOTSPOT_MAX && parsedY>=HOTSPOT_MIN && parsedY<=HOTSPOT_MAX;
+  const dirty=!hotspot || roundHotspotCoordinate(parsedX)!==hotspot.x || roundHotspotCoordinate(parsedY)!==hotspot.y || targetLoc!==currentLocation;
+  if(movement){
+    return <div className="sb-action-hotspot-form">
+      <small className="muted">移动类行动不支持设置背景图热区。</small>
+      {hotspot&&<Button aria-label={'清除热区 '+actionName} onClick={onClear}>清除热区</Button>}
+    </div>;
+  }
+  return <form className="sb-action-hotspot-form" onSubmit={e=>{e.preventDefault();if(valid)onSave({x:parsedX,y:parsedY},targetLoc);}}>
+    {locationOptions.length>1&&<Field label="热区所属地点"><Select empty={false} aria-label={actionName+' 热区地点'} value={targetLoc} options={locationOptions} onChange={setLoc}/></Field>}
+    <div className="sb-rule-pair">
+      <Field label="热区 X (%)"><Input type="number" min={HOTSPOT_MIN} max={HOTSPOT_MAX} step="0.1" aria-label={actionName+' 热区 X'} value={x} onChange={setX}/></Field>
+      <Field label="热区 Y (%)"><Input type="number" min={HOTSPOT_MIN} max={HOTSPOT_MAX} step="0.1" aria-label={actionName+' 热区 Y'} value={y} onChange={setY}/></Field>
+    </div>
+    {!targetLoc&&<small className="muted">请先为对象关联地点，再设置背景图热区。</small>}
+    <div className="row">
+      <Button type="submit" disabled={!valid||!dirty}>保存热区</Button>
+      {hotspot&&<Button aria-label={'清除热区 '+actionName} onClick={onClear}>清除热区</Button>}
+    </div>
+  </form>;
+}
+
 function ObjectOperations({object,phase}:{object:SceneObject;phase:string}){
   const {d,catalog,change}=useEditor();
   const [selected,setSelected]=useState(''),[name,setName]=useState(''),[body,setBody]=useState('');
   const places=new Set(object.links.map(link=>link.location));
   const candidates=unassignedSceneActions(d,phase,places,true);
   const skillNames=new Map<string,string>((catalog.skills??[]).map((s:{code:string;name:string})=>[s.code,s.name]));
+  const checksById=new Map(d.checks.map(c=>[c.id,c]));
+  const locationOptions=object.links.map(l=>[l.location,String(d.entities.find(e=>e.id===l.location)?.name||'地点')] as [string,string]);
   const targetName=(id:string)=>id==='self'?'调查员':d.entities.find(e=>e.id===id)?.name||'待选对象';
   const create=selected==='new';
   function submit(e:React.FormEvent){
@@ -119,14 +167,27 @@ function ObjectOperations({object,phase}:{object:SceneObject;phase:string}){
   return <section className="sb-object-operations" aria-label="对象操作">
     <h3>操作 · {object.operations.length}</h3>
     <ul>{object.operations.map(op=>{
-      const details=op.steps.length>0||op.body||op.file||op.location;
-      return <li key={op.id}>{details?<details><summary>{op.name}</summary>
+      const actionRow=d.actions.find(a=>a.id===op.id);
+      const movement=actionRow?isMovementAction(actionRow,checksById):false;
+      const currentLoc=actionRow?singleVisibilityLocation(actionRow.visibility):null;
+      const details=op.steps.length>0||op.body||op.file||op.location||Boolean(actionRow);
+      return <li key={op.id}>{details?<details><summary>{op.name}{op.hotspot?` · 热区 (${op.hotspot.x}%, ${op.hotspot.y}%)`:''}</summary>
         {op.location&&<small className="muted">{targetName(op.location)}</small>}
         {op.body&&<Markdown text={op.body}/>}
         {op.file&&<img className="sb-operation-image" src={editorResource('/api/modules/'+d.id+'/files/'+op.file)} alt={op.name}/>}
         {op.steps.length>0&&<ol aria-label="操作步骤">{op.steps.map((step,i)=><li key={i}>
           {step.label}{step.check&&<small>{checkText(step.check,skillNames,targetName)}</small>}
         </li>)}</ol>}
+        {actionRow&&<ActionHotspotForm
+          key={actionRow.id+':'+JSON.stringify([op.hotspot??null,currentLoc])}
+          actionName={op.name}
+          hotspot={op.hotspot}
+          movement={movement}
+          locationOptions={locationOptions}
+          currentLocation={currentLoc}
+          onSave={(point,locationId)=>change(doc=>{setActionHotspot(doc,actionRow.id,point,locationId);})}
+          onClear={()=>change(doc=>{clearActionHotspot(doc,actionRow.id);})}
+        />}
       </details>:<span>{op.name}</span>}</li>;
     })}</ul>
     <details><summary>添加操作</summary><form onSubmit={submit}>

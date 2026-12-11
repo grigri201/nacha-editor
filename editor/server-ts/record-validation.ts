@@ -1,10 +1,11 @@
 import { object,list,text,type JsonObject } from '../../packages/contracts/json-data.js';
 import { isObject } from '../../packages/contracts/contracts.js';
 import { truth } from '../../packages/contracts/values.js';
-import { COLLECTIONS,need,type Collection } from './document.js';
+import { COLLECTIONS,Invalid,need,type Collection } from './document.js';
 import { get,integer,UUID,ATTRIBUTES } from './validation-context.js';
 import type { PlanValidation } from './plan-validation.js';
 import {validActionTiming} from '../shared/action-timing.js';
+import {isMovementAction,isValidHotspotValue,singleVisibilityLocation} from '../shared/action-hotspots.js';
 /** Remaining business collections; structural indexing is performed before this pass. */
 export function validateRecord(v:PlanValidation,c:Collection,r:JsonObject,p:string,dialoguePairs:Set<string>):void {
   const ctx = v.ctx,doc = ctx.doc;
@@ -26,7 +27,24 @@ export function validateRecord(v:PlanValidation,c:Collection,r:JsonObject,p:stri
     const retry = get(r,'retry',{enabled:false,extra:0}); need(isObject(retry) && typeof retry.enabled === 'boolean' && (retry.extra == null || integer(retry.extra,0)),p+'/retry','重试次数须为非负整数或 null（不限）');
     const node = get(r,'node',{}); v.node(node,p+'/node'); need('check' in object(node),p+'/node','检定记录必须包含检定配置');
   } else if (c === 'actions' || c === 'events') {
-    if (c === 'actions') {need(validActionTiming(r),p,'行动及孤注一掷耗时须为非负整数分钟'); if (truth(r.subject)) ctx.ref(r.subject,p+'/subject',new Set(['entities'])); ctx.condition(get(r,'visibility',{predicate:'always'}),p+'/visibility'); ctx.condition(get(r,'conditions',{predicate:'always'}),p+'/conditions');}
+    if (c === 'actions') {
+      need(validActionTiming(r),p,'行动及孤注一掷耗时须为非负整数分钟');
+      if (truth(r.subject)) ctx.ref(r.subject,p+'/subject',new Set(['entities']));
+      ctx.condition(get(r,'visibility',{predicate:'always'}),p+'/visibility');
+      ctx.condition(get(r,'conditions',{predicate:'always'}),p+'/conditions');
+      if ('hotspot' in r && r.hotspot !== null) {
+        if (!isValidHotspotValue(r.hotspot)) {
+          throw new Invalid(p+'/hotspot','行动热区 hotspot 须为仅包含 x、y（0–100 有限数字）的对象或 null',422,'ACTION_HOTSPOT');
+        }
+        const checks = new Map(list(doc.checks).map(object).map(row => [text(row.id),row]));
+        if (isMovementAction(r,checks)) {
+          ctx.issue(p+'/hotspot','移动类行动（含 move 或 world.relocate）不能设置背景图热区 hotspot','ACTION_HOTSPOT');
+        }
+        if (!singleVisibilityLocation(get(r,'visibility',{predicate:'always'}))) {
+          ctx.issue(p+'/hotspot','设置背景图热区 hotspot 的行动，其可见条件 visibility 须限定在唯一对应地点','ACTION_HOTSPOT');
+        }
+      }
+    }
     else {ctx.condition(get(r,'trigger',{predicate:'always'}),p+'/trigger'); need(['once','repeat'].includes(String(get(r,'repeat','once'))),p+'/repeat','事件重复策略不合法');}
     v.plan(get(r,'plan',{format_version:1,steps:[]}),p+'/plan');
   } else if (c === 'information') {

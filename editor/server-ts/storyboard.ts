@@ -7,6 +7,7 @@ import { storyboardRoute } from '../shared/storyboard-route.js';
 import {storyboardScene} from '../shared/storyboard-scene.js';
 import {visibleObjectSummaries} from '../shared/scene-objects.js';
 import {isPhysicalObject} from '../shared/authoring-queries.js';
+import {locationHotspotActions} from '../shared/action-hotspots.js';
 import {ACTION_MINUTES,DIALOGUE_MINUTES,validActionTiming,validDuration} from '../shared/action-timing.js';
 import { need,type Collection } from './document.js';
 export const IMAGE_TYPES = new Set(['image/png','image/jpeg','image/gif','image/webp']);
@@ -146,7 +147,9 @@ export function projectStoryboard(doc:JsonObject,phaseId:string,atMinute:number,
       storyboards:rows(doc,'storyboards'),storyboard_nodes:rows(doc,'storyboard_nodes'),
       storyboard_markers:rows(doc,'storyboard_markers'),storyboard_cues:rows(doc,'storyboard_cues')
     },phaseId,atMinute,locationId);
-    return {scene:scene&&{...scene,objects:visibleObjectSummaries(doc,phaseId,new Set([locationId]))},...(encounters.length?{encounters}:{})};
+    const hotspots = locationHotspotActions(doc,phaseId,locationId).filter(a=>a.hotspot!==null)
+      .map(({id,label,subject,hotspot})=>({id,label,...(subject?{subject}:{}),hotspot:hotspot!}));
+    return {scene:scene&&{...scene,objects:visibleObjectSummaries(doc,phaseId,new Set([locationId])),...(hotspots.length?{hotspots}:{})},...(encounters.length?{encounters}:{})};
   }
   const nodes = new Map(rows(doc,'storyboard_nodes').filter(n => board && n.storyboard === board.id).map(n => [n.entity,n]));
   const markers = rows(doc,'storyboard_markers').filter(m => board && m.storyboard === board.id);

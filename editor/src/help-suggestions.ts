@@ -20,8 +20,18 @@ export function helpSuggestions(modules:ModuleListItem[], draft:Document|undefin
   if (path) return [{key:'passage'}, {key:'passageOutcome'}];
   const entity = draft.entities.find(row => row.id === focus && belongsToPhase(row,phase.id));
   if (entity?.kind === 'actor') return [{key:'actorAction', subject:entity.name}, {key:'actorDialogue', subject:entity.name}];
-  if (entity?.kind === 'location') return [{key:'sceneArrival', subject:entity.name}, {key:'sceneClue', subject:entity.name}];
-  if (entity && isPhysicalObject(entity.kind)) return [{key:'objectAction', subject:entity.name}, {key:'objectClue', subject:entity.name}];
+  if (entity?.kind === 'location') {
+    const base:Suggestion[] = [{key:'sceneArrival', subject:entity.name}, {key:'sceneClue', subject:entity.name}];
+    return entity.scene_image_asset ? [{key:'sceneHotspots', subject:entity.name}, ...base] : base;
+  }
+  if (entity && isPhysicalObject(entity.kind)) {
+    const linkedPlaces = new Set<string>();
+    if (typeof entity.initial?.location === 'string' && entity.initial.location) linkedPlaces.add(entity.initial.location);
+    for (const p of draft.placements) if (p.entity === entity.id && typeof p.location === 'string') linkedPlaces.add(p.location);
+    const hasSceneImage = draft.entities.some(loc => loc.kind === 'location' && linkedPlaces.has(loc.id) && Boolean(loc.scene_image_asset));
+    const base:Suggestion[] = [{key:'objectAction', subject:entity.name}, {key:'objectClue', subject:entity.name}];
+    return hasSceneImage ? [{key:'objectHotspot', subject:entity.name}, ...base] : base;
+  }
   const clue = focus && draft.information.find(row => row.id === focus);
   if (clue) return [{key:'findClue', subject:clue.name}, {key:'followClue', subject:clue.name}];
 

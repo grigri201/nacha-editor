@@ -1,8 +1,11 @@
 import {ToolRegistry} from './tool-registry.js';
 import {z} from 'zod';
 import {list,object,text,type JsonObject} from '../../packages/contracts/json-data.js';
+import {JsonFloat} from '../../packages/contracts/codec.js';
+import {applyActionHotspot} from '../shared/action-hotspots.js';
 import {truthEntries,setTruth,type TruthSource} from '../shared/truth.js';
 import {saveClue} from '../shared/clues.js';
+import {recordTemplate} from './document-edits.js';
 import {imageUsages} from '../shared/image-usages.js';
 import {encounterSchema} from '../shared/encounters.js';
 import {encounterIssues,type EncounterIssue} from '../shared/encounter-issues.js';
@@ -26,6 +29,8 @@ const clueSource=z.strictObject({kind:z.literal('information'),id:z.string(),fie
 const source=z.discriminatedUnion('kind',[clueSource,z.strictObject({kind:z.literal('phase'),id:z.string(),phase:z.string()}),
   z.strictObject({kind:z.literal('location'),id:z.string()}),z.strictObject({kind:z.literal('scene'),id:z.string()})]);
 const fields=z.record(z.string(),z.unknown());
+const hotspotCoord=z.preprocess(value=>value instanceof JsonFloat?value.value:value,z.number().min(0).max(100)).meta({type:'number',minimum:0,maximum:100});
+const hotspotInput=z.strictObject({x:hotspotCoord,y:hotspotCoord}).nullable().describe('相对 16:9 场景背景图左上角的百分比中心点 {x, y}（0–100，建议整数或 1 位小数）；传 null 清除热区。');
 
 function page<T>(records:T[],offset:number,limit:number){
   return {entries:records.slice(offset,offset+limit),total:records.length,next_offset:offset+limit<records.length?offset+limit:null};
@@ -63,6 +68,28 @@ export function registerAuthoringTools(server:ToolRegistry,bridge:EditorBridge){
     inputSchema:{...editing,name:z.string().trim().min(1).max(8000),body:z.string().trim().min(1).max(8000),is_truth:z.boolean(),source:clueSource.optional()}},
     async({module_id,expected_revision,name,body,is_truth,source})=>changeClues(bridge,module_id,expected_revision,doc=>
       saveClue(doc,{name,body,isTruth:is_truth,...(source?{source}:{})})));
+  server.registerTool('editor_set_action_hotspot',{
+    description:'为可交互对象（物品/物件/容器）或非移动类行动设置/清除 16:9 场景背景图热区坐标（actions[].hotspot，0–100 百分比中心点）。可传 action_id 编辑已有行动，或传 object_id 自动匹配/新建该对象在目标地点的交互行动，并自动将 visibility 限定到 location_id；传 hotspot=null 清除热区。返回保存结果及安全边距（x∈[8,92], y∈[14,86]）、防重叠（≥10%）与名称长度（2–6 字）自检提示。',
+    annotations:write,
+    inputSchema:{
+      ...editing,
+      action_id:z.string().optional().describe('已有非移动行动 UUID；与 object_id 至少填一个。'),
+      object_id:z.string().optional().describe('物品/物件/容器实体 UUID；该对象尚无行动时会自动创建一条交互行动。'),
+      location_id:z.string().optional().describe('热区所属地点实体 UUID；设置热区时自动将 visibility 限定在该地点。'),
+      hotspot:hotspotInput,
+      label:z.string().trim().min(1).max(200).optional().describe('可选，设置或修改热区行动名称（建议 2–6 字）。'),
+      body:z.string().max(8000).optional().describe('可选，按 object_id 自动新建行动时写入的默认正文。'),
+    },
+  },async({module_id,expected_revision,action_id,object_id,location_id,hotspot,label,body})=>
+    bridge.lock.run(async()=>{
+      const snapshot=await bridge.current(module_id,expected_revision),before=object(snapshot.document),doc=copy(before);
+      const receipt=applyActionHotspot(doc,{
+        actionId:action_id,objectId:object_id,locationId:location_id,hotspot,label,body,
+        createAction:extra=>recordTemplate('actions',extra as JsonObject) as {id:string;[key:string]:any},
+      });
+      const saved=await bridge.write(module_id,before,doc,expected_revision);
+      return toolResult({...saved,...receipt});
+    }));
   server.registerTool('editor_list_image_usages',{description:'列出全模组实际配图位置及正文，包含分支场景的幕、地点、线路和分钟，可按 asset_id 筛选。',annotations:read,
     inputSchema:{...moduleInput,asset_id:z.string().optional(),...paging}},async({module_id,asset_id,offset,limit})=>{
       const snapshot=await bridge.read(module_id),entries=imageUsages(object(snapshot.document) as Document);

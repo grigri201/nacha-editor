@@ -6,7 +6,7 @@ import { isObject } from '../../packages/contracts/contracts.js';
 import {collections as COLLECTIONS,isPhysicalObject,phaseAssociations,type Collection} from '../shared/authoring-queries.js';
 export {COLLECTIONS,type Collection};
 export const PHASE_ASSOCIATIONS = new Set(phaseAssociations);
-export class Invalid extends Error {constructor(readonly path:string, message:string,readonly status = 422) {super(message); this.name = 'Invalid';}}
+export class Invalid extends Error {constructor(readonly path:string, message:string,readonly status = 422,readonly code?:string) {super(message); this.name = 'Invalid';}}
 export function need(ok:unknown,path:string,message:string):asserts ok {if (!ok) throw new Invalid(path,message);}
 export const uid = () => randomUUID();
 export function copy<T extends JsonValue>(value:T):T {return decode(encode(value,false)) as T;}

@@ -21,6 +21,7 @@ CREATE INDEX refs_target ON refs(module_id,target);
 `;
 export interface Reference {target:string;path:string}
 export interface Issue {path:string;message:string;code?:string}
+export interface ImportedFileRecord {id:string;name:string;mime:string;size:number;sha256:string;pages:string[];status:string}
 export type Validate = (doc:JsonObject,previous?:JsonObject,mode?:'preview') => {refs:Reference[];issues:Issue[]};
 export const revision = (doc:JsonObject) => sha256(encode(doc,true));
 const fileFields = 'module_id,id,name,mime,size,sha256,status';
@@ -98,6 +99,19 @@ export class Store {
   save(mid:string,doc:unknown,expectedRevision:string|null = null) {
     if (!isObject(doc) || doc.id !== mid) throw new Invalid('/id','不能改变模组身份');
     return this.transaction(() => {const previous = this.load(mid); if (expectedRevision !== null && expectedRevision !== revision(previous)) throw new Invalid('/revision','内容已被其他客户端修改，请刷新后重试',409); return this.write(doc as JsonObject,previous);});
+  }
+  importModule(input:JsonObject,importedFiles:ImportedFileRecord[]) {
+    if (!isObject(input) || typeof input.id !== 'string') throw new Invalid('/id','模组标识不合法');
+    const mid = input.id;
+    return this.transaction(c => {
+      if (this.all('SELECT 1 FROM modules WHERE id=?',mid).length) throw new Invalid('/id','模组标识已存在',409);
+      // Satisfy files.module_id FK before validate/write; transaction rollback removes everything on failure.
+      c.prepare('INSERT INTO modules VALUES(?,?,?)').run(mid,'{}',this.now());
+      const insertFile = c.prepare('INSERT INTO files VALUES(?,?,?,?,?,?,?,?)');
+      for (const f of importedFiles) insertFile.run(mid,f.id,f.name,f.mime,f.size,f.sha256,encode(f.pages,false),f.status);
+      const saved = this.write(input);
+      return {...saved,id:mid,title:text(input.title)};
+    });
   }
   delete(mid:string,expectedRevision:string|null = null):{id:string;title:string} {
     return this.transaction(c => {
