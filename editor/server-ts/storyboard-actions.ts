@@ -83,6 +83,10 @@ export function registerStoryboardTools(server:ToolRegistry,bridge:EditorBridge)
     inputSchema:{window,action:panelEditAction}},async({window,action})=>
       toolResult(await panelCall(window.panel_id,'panel_edits',{state_id:window.state_id,action})));
   server.registerTool('editor_read_storyboard_view',{
+    mcp:{
+      description:'按 module_id、幕、分钟和可选 selected_id 读取已保存的故事板快照。指定 purpose 查配图目标，selected 只查选中项，next_offset 用于翻页。保留返回的 view 与 target 用于写入。',
+      inputSchema:schema=>schema.omit({panel_id:true}).extend({module_id:z.string()}),
+    },
     description:'读取作者画布的节点、坐标、收纳、分支线路、全部时间记录和选中项。使用 module_id 按幕、分钟和可选 selected_id 读取草稿，或使用 DSH 分享的 panel_id 读取实时窗口。指定 purpose 查配图目标，selected 只查选中项，next_offset 用于翻页。保留返回的 view 与 target 用于写入。',
     annotations:readOnly,inputSchema:{module_id:z.string().optional(),panel_id:z.string().optional(),
       phase_id:z.string().optional(),at_minute:minute.optional(),selected_id:z.string().optional(),
@@ -106,6 +110,7 @@ export function registerStoryboardTools(server:ToolRegistry,bridge:EditorBridge)
   // The wire codec preserves decimal tokens in documents. Canvas coordinates use native numbers.
   const coordinate=z.preprocess(value=>value instanceof JsonFloat?value.value:value,z.number()).meta({type:'number'});
   server.registerTool('editor_edit_storyboard',{
+    mcp:{inputSchema:schema=>schema.extend({view:snapshotView})},
     description:'在已读视图新建幕(phase)、命名时间点(marker)、记录行动(action)、安排或清除地点(location)、收纳或放回(storage)、移动并吸附网格(move)、设置角色状态(status)、设置或清除交互对象背景图热区(hotspot，0–100 百分比中心点；x/y 传 null 清除)。使用该时刻活动线路，首次编辑会生成画布节点。编辑后重新读取 view。',
     annotations:write,inputSchema:{view:viewSchema,action:z.enum(['phase','marker','action','location','storage','move','status','hotspot']),
       entity:z.string().optional().describe('角色、地点、可交互对象（物品/物件/容器）或行动 ID'),text:z.string().optional().describe('幕名、时间点名称、行动正文或热区名称（建议 2–6 字）'),
@@ -117,6 +122,7 @@ export function registerStoryboardTools(server:ToolRegistry,bridge:EditorBridge)
   });
 
   server.registerTool('editor_apply_storyboard_image',{
+    mcp:{inputSchema:schema=>schema.extend({view:snapshotView})},
     description:'使用配图查询返回的 view 和 target 设置头像、地点图、物品图或在正文插图。传本地绝对路径 path 或本模组已有的图片 asset_id。正文可指定 alt、段落原文 after 或段号 paragraph。上传前核对目标、段落及线路，同一图片可复用。返回实际写入位置与资料 ID。',
     annotations:write,inputSchema:{view:viewSchema,target:targetSchema,path:z.string().min(1).optional(),asset_id:z.string().optional(),
       alt:z.string().optional(),after:z.string().optional(),paragraph:z.number().int().positive().optional()},

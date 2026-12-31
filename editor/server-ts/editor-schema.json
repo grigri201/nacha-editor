@@ -347,7 +347,7 @@
       "hidden": "true 收纳并清空本幕相关地点关联；false 放回，不恢复关联；行动和通道保留"
     },
     "read_tool": "editor_read_storyboard",
-    "view_tool": "editor_read_storyboard_view 按 module_id 和幕、分钟读取作者画布，或按已分享的 panel_id 跟随 DSH 实时窗口。指定 purpose 可查询配图目标。",
+    "view_tool": "editor_read_storyboard_view 按 module_id 和幕、分钟读取已保存的作者画布。指定 purpose 可查询配图目标。仅 DSH 原生会话可改用已分享的 panel_id 跟随实时窗口。",
     "edit_tool": "editor_edit_storyboard 使用原 view 新建幕、命名时间点、记录行动、安排地点、收纳、移动、设置状态，或设置/清除交互对象背景图热区(hotspot)。",
     "image_tool": "editor_apply_storyboard_image 使用原 view 和 target 设置实体图片或正文插图。支持 path 或已有图片 asset_id，以及 after、paragraph、alt。",
     "scope": "作者记录，不执行行程或修改游戏状态；节点坐标、收纳按幕保存",

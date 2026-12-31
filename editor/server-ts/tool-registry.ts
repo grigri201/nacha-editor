@@ -15,12 +15,17 @@ export interface ToolAnnotations {
 type ToolOptions<S extends z.ZodRawShape> = {
   description:string;
   inputSchema?:S;
+  mcp?:{
+    description?:string;
+    inputSchema:(native:z.ZodObject<S>)=>z.ZodObject;
+  };
   annotations?:ToolAnnotations;
 };
 export class ToolRegistry {
   readonly entries=new Map<string,{
     description:string;
     parameters:Record<string,unknown>;
+    mcp?:{description:string;parameters:Record<string,unknown>};
     annotations?:ToolAnnotations;
     run:(args:unknown)=>Promise<ToolResult>;
   }>();
@@ -28,7 +33,15 @@ export class ToolRegistry {
     execute:(args:z.output<z.ZodObject<S>>)=>Promise<ToolResult>) {
     if (this.entries.has(name)) throw Error('重复注册工具 '+name);
     const schema=z.object(options.inputSchema ?? {} as S).strict();
-    const parameters=z.toJSONSchema(schema,{io:'input',unrepresentable:'any'});
-    this.entries.set(name,{description:options.description,parameters,...(options.annotations?{annotations:options.annotations}:{}),run:async args=>execute(schema.parse(args))});
+    const parameters=(input:z.ZodObject)=>z.toJSONSchema(input,{io:'input',unrepresentable:'any'});
+    const mcp=options.mcp && {
+      description:options.mcp.description ?? options.description,
+      parameters:parameters(options.mcp.inputSchema(schema)),
+    };
+    this.entries.set(name,{
+      description:options.description,parameters:parameters(schema),
+      ...(mcp?{mcp}:{}),...(options.annotations?{annotations:options.annotations}:{}),
+      run:async args=>execute(schema.parse(args)),
+    });
   }
 }

@@ -31,6 +31,51 @@ test('MCP negotiates tools and keeps external clients out of DSH desktop session
   assert.equal((await client.callTool({name:'editor_get_panel_state',arguments:{}})).isError, true)
 })
 
+test('MCP advertises saved storyboard snapshots while DSH retains live views', async t => {
+  const modules = await mkdtemp(join(tmpdir(), 'nacha-mcp-views-'))
+  const workspace = createWorkspace({database:':memory:', modules}, new PdfFontCache(join(modules, 'fonts'), offlineFontResponse))
+  const server = mcpSession(workspace, 'mcp:views')
+  const client = new Client({name:'fixture', version:'1'})
+  const [incoming,outgoing] = InMemoryTransport.createLinkedPair()
+  await server.connect(incoming)
+  t.after(async () => {await client.close(); workspace.close(); await rm(modules, {recursive:true, force:true})})
+  await client.connect(outgoing)
+
+  const listed = new Map((await client.listTools()).tools.map(tool => [tool.name,tool]))
+  const read = listed.get('editor_read_storyboard_view')
+  assert.ok(read.inputSchema.required?.includes('module_id'))
+  assert.ok(!('panel_id' in read.inputSchema.properties))
+  assert.doesNotMatch(read.description, /panel_id/)
+  for (const name of ['editor_edit_storyboard', 'editor_apply_storyboard_image']) {
+    const view = listed.get(name).inputSchema.properties.view
+    assert.ok(view.required?.includes('module_id'))
+    assert.ok(view.required?.includes('expected_revision'))
+    assert.ok(!('panel_id' in view.properties))
+  }
+
+  const live = {panel_id:'d8cf80a2-8977-48cf-9abb-76f34f09ba80'}
+  const denied = await client.callTool({name:read.name, arguments:live})
+  assert.equal(denied.isError, true)
+  assert.ok(workspace.tools.get(read.name).parameters.properties.panel_id)
+
+  const call = async (name, args) => {
+    const result = await client.callTool({name,arguments:args})
+    assert.ok(!result.isError, result.content[0].text)
+    return JSON.parse(result.content[0].text)
+  }
+  const {module_id} = await call('editor_create_module', {title:'快照测试'})
+  const start = await call(read.name, {module_id})
+  const {phase} = await call('editor_edit_storyboard', {view:start.view,action:'phase',text:'开场'})
+  const cursor = {module_id,phase_id:phase,at_minute:2}
+  const {view} = await call(read.name, cursor)
+  await call('editor_edit_storyboard', {view,action:'marker',text:'抵达'})
+  const stale = await client.callTool({name:'editor_edit_storyboard',arguments:{view,action:'marker',text:'过期'}})
+  assert.equal(stale.isError, true)
+  assert.match(stale.content[0].text, /409/)
+  const saved = await call(read.name, cursor)
+  assert.equal(saved.markers[0].name, '抵达')
+})
+
 test('MCP exposes editor_delete_module and enforces manual user confirmation for all deletions', async t => {
   const modules = await mkdtemp(join(tmpdir(), 'nacha-mcp-'))
   const workspace = createWorkspace({database:':memory:', modules}, new PdfFontCache(join(modules, 'fonts'), offlineFontResponse))

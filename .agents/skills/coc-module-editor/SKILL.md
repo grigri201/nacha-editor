@@ -1,6 +1,6 @@
 ---
 name: coc-module-editor
-description: 用 Nacha 的 DSH 原生工具创作 CoC7 模组草稿。支持创建模组、交互式分幕、生成 NPC、创建玩家可选的预设调查员，以及根据当前草稿推荐下一步。
+description: 通过 Nacha MCP 或 DSH 原生工具创作与检查 CoC7 模组草稿。用于新建模组、分幕、创建 NPC 或预设调查员，以及只读检查草稿并推荐下一步。
 ---
 
 # CoC 模组编辑
@@ -14,6 +14,11 @@ description: 用 Nacha 的 DSH 原生工具创作 CoC7 模组草稿。支持创�
 | `new-npc` | 按描述创建 NPC，拟定姓名、背景和属性 |
 | `preset-pc` | 创建供玩家使用的预设调查员角色卡 |
 | `next` | 只读检查草稿，推荐下一步 |
+
+## 选择工具
+
+- 在 DSH 会话里用 Nacha 原生工具。外部客户端已连接 Nacha MCP 时，直接使用同名的 `editor_*` 工具读取和保存草稿。连接状态不明时用 `editor_status` 检查。没有可用连接时，可先整理草案并说明未保存。接入方法见 [README](../../../README.md#mcp-接入)。
+- MCP 读取的是已保存的内容。用 `editor_read_storyboard_view(module_id, phase_id, at_minute)` 定位幕和分钟。例如给已有时间点改名，先核对时间点与线路，防止误建。调用 `editor_edit_storyboard(view, action="marker", text=新名称)` 时原样传回快照的 `view`，改完重新读取。跟随窗口选择、查看未提交输入或控制排练需要 DSH 分享窗口。
 
 ## new-module
 
@@ -47,9 +52,9 @@ description: 用 Nacha 的 DSH 原生工具创作 CoC7 模组草稿。支持创�
 
 用一句话说明进度，然后给出最值得做的一件事、理由和可直接使用的英文命令。例如第二幕缺大纲，就指出幕名并建议 `outline`。大纲中的证人尚无角色记录，可推荐 `new-npc`。作者希望玩家开局选角时，可推荐 `preset-pc` 建卡，或把已有卡加入选角。一幕且大纲完整即可算主线已建立。预设调查员按模组需要选用。现有内容已满足作者目标时，说明现状。等用户选定后再进入相应命令。
 
-## DSH 原生工具调用约定
+## 读写约定
 
-- 编辑已有模组时，优先用用户给定的 ID、编辑器链接 `/modules/<UUID>/<页面>` 中的 UUID（旧链接从 `#module=` 读取） 或对话中已选定的模组。只有名称或目标不明时，先调用 `editor_list_modules`。唯一匹配可直接使用，有歧义就列出候选让用户选。用 `editor_read_module(module_id)` 获取 `document`、`revision` 和 `issues`。
+- 编辑已有模组时，优先用用户给定的 ID、编辑器链接 `/modules/<UUID>/<页面>` 中的 UUID（旧链接从 `#module=` 读取）或对话中已选定的模组。只有名称或目标不明时，先调用 `editor_list_modules`。唯一匹配可直接使用，有歧义就列出候选让用户选。用 `editor_read_module(module_id)` 获取 `document`、`revision` 和 `issues`。
 - 新记录沿用模板生成的 ID。编辑批次用 `editor_apply_changes(module_id, expected_revision, operations)`。嵌套对象是整体替换，应基于读到的完整对象合并。遇到 409 就重读，保留其他人的修改。同一字段的修改互相冲突时，请用户决定。成功后给出模组 ID 和与本次创作有关的待完善项。作者可从 DSH 侧边栏的「模组编辑器」打开该模组。
-- 所有删除操作（包括 `editor_delete_module` 删除整个模组、`editor_apply_changes` 中的 `delete_record`，以及会移除已有记录的 `editor_replace_module`）都必须先向用户说明待删除目标与影响（删除记录前先调用 `editor_get_deletion_impact`），等待用户明确手动确认后再将 `user_confirmed` 设为 `true`（删除模组还须核对并传入完整 `confirm_title`）；严禁代用户确认或跳过确认。
-- 在 DSH 的 Nacha 会话里调用表中对应的原生工具。其他客户端可整理草案，需保存或读取正式草稿时，在 DSH 打开 Nacha 并继续。
+- 删除记录前用 `editor_get_deletion_impact(module_id, record_id)` 检查引用。所有删除（包括 `editor_replace_module` 会移除记录的情况）都要先向用户说明目标和影响，等用户明确手动确认。不得代为确认。目标或影响变化时重新确认。
+- 确认后，在工具参数顶层传 `user_confirmed=true`。批量编辑时它与 `operations` 同级，单条删除操作只填 `op="delete_record"`、`collection` 和 `id`。用 `editor_delete_module` 删除整个模组时还要核对最新 `expected_revision` 和完整名称 `confirm_title`，事前说明不可撤销。
